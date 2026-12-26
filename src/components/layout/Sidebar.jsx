@@ -1,7 +1,7 @@
 import React from 'react'
 import { NavLink } from 'react-router-dom'
 import {
-  LayoutDashboard, CalendarRange, BookOpen, Users, FileCheck2, Presentation,
+  LayoutDashboard, CalendarRange, BookOpen, Users, UserCheck, Building2, FileCheck2, Presentation,
   LogOut, ShieldCheck, GraduationCap, X,
 } from 'lucide-react'
 import { currentWeekInfo, ROLE_LABELS } from '../../constants/academic'
@@ -12,6 +12,8 @@ export const NAV_ITEMS = [
   { to: '/emploi-du-temps', label: 'Emploi du temps', icon: CalendarRange },
   { to: '/matieres', label: 'Matières', icon: BookOpen },
   { to: '/groupes', label: 'Groupes', icon: Users },
+  { to: '/enseignants', label: 'Enseignants', icon: UserCheck },
+  { to: '/salles', label: 'Salles', icon: Building2 },
   { to: '/examens', label: 'Emploi des Examens', icon: FileCheck2 },
   { to: '/evenements', label: 'Événements & Soutenances', icon: Presentation },
 ]

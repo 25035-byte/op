@@ -5,6 +5,8 @@ import Dashboard from '../pages/Dashboard'
 import StudentTimetable from '../pages/StudentTimetable'
 import Courses from '../pages/Courses'
 import Groupes from '../pages/Groupes'
+import Enseignants from '../pages/Enseignants'
+import Salles from '../pages/Salles'
 import Examinations from '../pages/Examinations'
 import Events from '../pages/Events'
 import NotFound from '../pages/NotFound'
@@ -18,6 +20,8 @@ export default function AppRoutes() {
         <Route path="emploi-du-temps" element={<StudentTimetable />} />
         <Route path="matieres" element={<Courses />} />
         <Route path="groupes" element={<Groupes />} />
+        <Route path="enseignants" element={<Enseignants />} />
+        <Route path="salles" element={<Salles />} />
         <Route path="examens" element={<Examinations />} />
         <Route path="evenements" element={<Events />} />
         <Route path="404" element={<NotFound />} />
