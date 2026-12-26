@@ -7,7 +7,8 @@ import { useLookup } from '../hooks/useLookup'
 import { canManageAcademicData } from '../services/authService'
 import { getRoomStatus, searchRooms } from '../services/classroomService'
 import { exportExcelSchedule, exportGoogleSitesCsv, exportWeeklyGrid } from '../utils/exportUtils'
-import { DAYS, PERIODS, ROOM_KINDS } from '../constants/academic'
+import { DAYS, ROOM_KINDS } from '../constants/academic'
+import { usePeriods } from '../hooks/usePeriods'
 import PageHeader from '../components/ui/PageHeader'
 import Button from '../components/ui/Button'
 import Badge from '../components/ui/Badge'
@@ -20,6 +21,7 @@ export default function ClassroomSchedule() {
   const { data, deleteEntity, deleteEntry } = useData()
   const { user } = useAuth()
   const lookup = useLookup()
+  const periods = usePeriods()
   const canManage = canManageAcademicData(user?.role)
 
   const [search, setSearch] = useState('')
@@ -83,7 +85,7 @@ export default function ClassroomSchedule() {
             <label>
               <span className="label">Créneau</span>
               <select className="input w-40" value={period} onChange={(e) => setPeriod(Number(e.target.value))}>
-                {PERIODS.map((p) => <option key={p.id} value={p.id}>{p.code} · {p.label}</option>)}
+                {periods.map((p) => <option key={p.id} value={p.id}>{p.code} · {p.label}</option>)}
               </select>
             </label>
           </div>
@@ -108,7 +110,7 @@ export default function ClassroomSchedule() {
                   <th className="th-cell">Capacité</th>
                   <th className="th-cell">Bâtiment</th>
                   <th className="th-cell">Équipements</th>
-                  <th className="th-cell">Statut ({DAYS[day]?.label} {PERIODS[period]?.code})</th>
+                  <th className="th-cell">Statut ({DAYS[day]?.label} {periods.find((p)=>p.id===Number(period))?.code})</th>
                   <th className="th-cell text-right">Actions</th>
                 </tr>
               </thead>
@@ -153,6 +155,7 @@ export default function ClassroomSchedule() {
         </div>
 
         <WeeklyGrid
+          periods={periods}
           entries={roomEntries}
           lookup={lookup}
           onAdd={(d, p) => canManage ? openAdd(d, p) : undefined}

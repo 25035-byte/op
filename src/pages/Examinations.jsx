@@ -7,7 +7,8 @@ import { useData } from '../context/DataContext'
 import { useAuth } from '../context/AuthContext'
 import { useLookup } from '../hooks/useLookup'
 import { canManageAcademicData } from '../services/authService'
-import { FEATURED_SPECIALTIES, PERIODS } from '../constants/academic'
+import { FEATURED_SPECIALTIES } from '../constants/academic'
+import { usePeriods } from '../hooks/usePeriods'
 import { exportToExcel, exportToICS, exportToPDF } from '../utils/exportUtils'
 import PageHeader from '../components/ui/PageHeader'
 import Button from '../components/ui/Button'
@@ -19,6 +20,7 @@ export default function Examinations() {
   const { data, deleteExam } = useData()
   const { user } = useAuth()
   const lookup = useLookup()
+  const periods = usePeriods()
   const canManage = canManageAcademicData(user?.role)
 
   const [levelCode, setLevelCode] = useState('')
@@ -43,7 +45,7 @@ export default function Examinations() {
 
   const rows = filtered.map((e) => [
     format(parseISO(e.examDate), 'dd/MM/yyyy', { locale: fr }),
-    `${PERIODS[e.period]?.code ?? ''} · ${PERIODS[e.period]?.label ?? ''}`,
+    `${periods.find((p) => p.id === Number(e.period))?.code ?? ''} · ${periods.find((p) => p.id === Number(e.period))?.label ?? ''}`,
     e.title,
     `${e.levelCode} ${e.specialtyCode}`,
     lookup.group(e.groupId)?.name ?? '—',
@@ -63,7 +65,7 @@ export default function Examinations() {
         actions={[
           <Button key="pdf" variant="outline" onClick={() => exportToPDF('Planning des examens', ['Date', 'Créneau', 'Examen', 'Niveau', 'Groupe', 'Responsable', 'Surveillant', 'Salle', 'Type'], rows, 'emploi-examens.pdf')}><FileText size={13} /> PDF</Button>,
           <Button key="xls" variant="outline" onClick={() => exportToExcel(['Date', 'Créneau', 'Examen', 'Niveau', 'Groupe', 'Responsable', 'Surveillant', 'Salle', 'Type'], rows, 'emploi-examens.xlsx', 'Examens')}><FileSpreadsheet size={13} /> Excel</Button>,
-          <Button key="ics" variant="export" onClick={() => { exportToICS(filtered.map((e) => ({ id: e.id, title: e.title, date: e.examDate, startTime: PERIODS[e.period]?.start, endTime: PERIODS[e.period]?.end, location: lookup.room(e.roomId)?.name })), 'examens.ics'); toast.success('Calendrier ICS téléchargé.') }}><Download size={13} /> Calendrier</Button>,
+          <Button key="ics" variant="export" onClick={() => { exportToICS(filtered.map((e) => { const p = periods.find((x)=>x.id===Number(e.period)); return { id: e.id, title: e.title, date: e.examDate, startTime: p?.start, endTime: p?.end, location: lookup.room(e.roomId)?.name } }), 'examens.ics'); toast.success('Calendrier ICS téléchargé.') }}><Download size={13} /> Calendrier</Button>,
           canManage && <Button key="add" onClick={() => { setEditingExam(null); setFormOpen(true) }}><Plus size={14} /> Nouvel examen</Button>,
         ].filter(Boolean)}
       />
@@ -130,7 +132,7 @@ export default function Examinations() {
                 {filtered.map((e) => (
                   <tr key={e.id} className="border-b border-line last:border-0 hover:bg-canvas/70">
                     <td className="px-3 py-2.5 text-[10px] font-bold text-navy">{format(parseISO(e.examDate), 'dd/MM/yyyy', { locale: fr })}</td>
-                    <td className="px-3 py-2.5 text-[10px] text-[#59657a]">{PERIODS[e.period]?.code} · {PERIODS[e.period]?.label}</td>
+                    <td className="px-3 py-2.5 text-[10px] text-[#59657a]">{periods.find((p) => p.id === Number(e.period))?.code} · {periods.find((p) => p.id === Number(e.period))?.label}</td>
                     <td className="px-3 py-2.5">
                       <p className="text-[10px] font-extrabold text-navy">{e.title}</p>
                       <p className="text-[9px] text-muted">{lookup.courseLabel(e.courseId)}</p>

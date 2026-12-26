@@ -8,7 +8,8 @@ import { canManageAcademicData, canEditScheduleEntry } from '../services/authSer
 import { getEntriesForTeacher, getTeacherHours } from '../services/teacherService'
 import { searchScheduleEntries } from '../services/scheduleService'
 import { exportExcelSchedule, exportGoogleSitesCsv, exportWeeklyGrid } from '../utils/exportUtils'
-import { DAYS, FEATURED_SPECIALTIES, PERIODS } from '../constants/academic'
+import { DAYS, FEATURED_SPECIALTIES } from '../constants/academic'
+import { usePeriods } from '../hooks/usePeriods'
 import PageHeader from '../components/ui/PageHeader'
 import Button from '../components/ui/Button'
 import Badge from '../components/ui/Badge'
@@ -23,6 +24,7 @@ export default function TeacherAvailability() {
   const { data, deleteEntry } = useData()
   const { user } = useAuth()
   const lookup = useLookup()
+  const periods = usePeriods()
   const [selectedTeacherId, setSelectedTeacherId] = useState('')
   const [search, setSearch] = useState('')
   const [directorySearch, setDirectorySearch] = useState('')
@@ -144,12 +146,13 @@ export default function TeacherAvailability() {
         </div>
 
         <WeeklyGrid
+          periods={periods}
           entries={visibleEntries}
           lookup={lookup}
           onAdd={(day, period) => canManage || (user?.teacherId === activeTeacherId) ? openAdd(day, period) : toast.error('Accès refusé')}
           onEntryClick={openEdit}
           readOnly={!canManage && user?.teacherId !== activeTeacherId}
-          filterFn={term ? (e) => `${lookup.group(e.groupId)?.name ?? ''} ${lookup.courseLabel(e.courseId)} ${lookup.room(e.roomId)?.name ?? ''} ${DAYS[e.day]?.label} ${PERIODS[e.period]?.code}`.toLowerCase().includes(term) : undefined}
+          filterFn={term ? (e) => `${lookup.group(e.groupId)?.name ?? ''} ${lookup.courseLabel(e.courseId)} ${lookup.room(e.roomId)?.name ?? ''} ${DAYS[e.day]?.label} ${periods.find((p)=>p.id===Number(e.period))?.code ?? ''}`.toLowerCase().includes(term) : undefined}
         />
 
         <section className="surface p-4">
@@ -231,7 +234,7 @@ export default function TeacherAvailability() {
             <div className="grid grid-cols-2 gap-2">
               <div className="rounded-lg border border-line p-2.5">
                 <p className="text-[10px] text-muted">Jour & créneau</p>
-                <p className="font-bold text-ink">{DAYS[detailEntry.day]?.label} · {PERIODS[detailEntry.period]?.code} ({PERIODS[detailEntry.period]?.label})</p>
+                <p className="font-bold text-ink">{DAYS[detailEntry.day]?.label} · {periods.find((p) => p.id === Number(detailEntry.period))?.code} ({periods.find((p) => p.id === Number(detailEntry.period))?.label})</p>
               </div>
               <div className="rounded-lg border border-line p-2.5">
                 <p className="text-[10px] text-muted">Salle / Type</p>
