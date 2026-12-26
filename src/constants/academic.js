@@ -32,6 +32,8 @@ export const SPECIALTIES = [
   { code: 'IoT', name: 'Internet des Objets' },
 ]
 
+export const FEATURED_SPECIALTIES = ['DSI', 'IDS', 'RSS', 'IoT']
+
 export const SEMESTERS = ['S1', 'S2', 'S3', 'S4', 'S5', 'S6']
 
 export const SESSION_TYPES = ['Cours', 'TD', 'TP']

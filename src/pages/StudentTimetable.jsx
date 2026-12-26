@@ -6,7 +6,7 @@ import { useAuth } from '../context/AuthContext'
 import { useLookup } from '../hooks/useLookup'
 import { canManageAcademicData } from '../services/authService'
 import { exportExcelSchedule, exportGoogleSitesCsv, exportWeeklyGrid } from '../utils/exportUtils'
-import { DAYS, PERIODS, SEMESTERS } from '../constants/academic'
+import { DAYS, FEATURED_SPECIALTIES, PERIODS, SEMESTERS } from '../constants/academic'
 import PageHeader from '../components/ui/PageHeader'
 import Button from '../components/ui/Button'
 import Badge from '../components/ui/Badge'
@@ -20,9 +20,10 @@ export default function StudentTimetable() {
   const lookup = useLookup()
   const canManage = canManageAcademicData(user?.role)
 
-  const [levelCode, setLevelCode] = useState('L1')
-  const [specialtyCode, setSpecialtyCode] = useState('DSI')
-  const [semester, setSemester] = useState('S1')
+  const [levelCode, setLevelCode] = useState('')
+  const [specialtyCode, setSpecialtyCode] = useState('')
+  const [semester, setSemester] = useState('')
+  const [courseId, setCourseId] = useState('')
   const [groupId, setGroupId] = useState('')
   const [search, setSearch] = useState('')
   const [formOpen, setFormOpen] = useState(false)
@@ -37,17 +38,21 @@ export default function StudentTimetable() {
   )
   const activeGroupId = groupId || groups[0]?.id || ''
   const entries = useMemo(() => {
-    const base = (data?.scheduleEntries ?? []).filter((e) => activeGroupId ? e.groupId === activeGroupId : groups.some((g) => g.id === e.groupId))
+    const base = (data?.scheduleEntries ?? []).filter((e) =>
+      (!courseId || e.courseId === courseId) &&
+      (activeGroupId ? e.groupId === activeGroupId : groups.some((g) => g.id === e.groupId)),
+    )
     const term = search.trim().toLowerCase()
     if (!term) return base
     return base.filter((e) =>
       `${lookup.courseLabel(e.courseId)} ${lookup.teacherName(e.teacherId)} ${lookup.room(e.roomId)?.name ?? ''} ${DAYS[e.day]?.label} ${PERIODS[e.period]?.code}`
         .toLowerCase().includes(term),
     )
-  }, [data?.scheduleEntries, activeGroupId, groups, search, lookup])
+  }, [data?.scheduleEntries, activeGroupId, groups, courseId, search, lookup])
 
   const openAdd = (day = 0, period = 0) => {
-    const course = (data?.courses ?? []).find((c) => c.levelCode === levelCode && c.specialtyCode === specialtyCode)
+    const course = (data?.courses ?? []).find((c) => c.id === courseId) ??
+      (data?.courses ?? []).find((c) => (!levelCode || c.levelCode === levelCode) && (!specialtyCode || c.specialtyCode === specialtyCode))
     setEditingEntry(null)
     setInitialSlot({ teacherId: course?.teacherId ?? '', courseId: course?.id ?? '', groupId: activeGroupId, levelCode, specialtyCode, day, period })
     setFormOpen(true)
@@ -62,8 +67,8 @@ export default function StudentTimetable() {
   return (
     <>
       <PageHeader
-        title="Emploi L1 / L3 & Master"
-        subtitle="Planning hebdomadaire des étudiants par niveau, filière, semestre et groupe"
+        title="Emploi du temps"
+        subtitle="Planning hebdomadaire par matière, groupe, niveau et filière"
         search={search}
         onSearch={setSearch}
         actions={[
@@ -75,7 +80,7 @@ export default function StudentTimetable() {
       />
 
       <div className="space-y-4 p-4 sm:p-5">
-        <div className="surface grid grid-cols-2 gap-3 px-3.5 py-3 sm:grid-cols-4 lg:grid-cols-5">
+        <div className="surface grid grid-cols-2 gap-3 px-3.5 py-3 sm:grid-cols-3 lg:grid-cols-6">
           <label>
             <span className="label">Niveau</span>
             <select className="input" value={levelCode} onChange={(e) => { setLevelCode(e.target.value); setGroupId('') }}>
@@ -97,8 +102,15 @@ export default function StudentTimetable() {
               {SEMESTERS.map((s) => <option key={s} value={s}>{s}</option>)}
             </select>
           </label>
-          <label className="col-span-2 sm:col-span-1">
-            <span className="label">Groupe / Classe</span>
+          <label>
+            <span className="label">Matière</span>
+            <select className="input" value={courseId} onChange={(e) => setCourseId(e.target.value)}>
+              <option value="">Toutes</option>
+              {(data?.courses ?? []).map((c) => <option key={c.id} value={c.id}>{c.code} — {c.name}</option>)}
+            </select>
+          </label>
+          <label>
+            <span className="label">Groupe</span>
             <select className="input" value={activeGroupId} onChange={(e) => setGroupId(e.target.value)}>
               <option value="">Tous les groupes</option>
               {groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
@@ -107,6 +119,24 @@ export default function StudentTimetable() {
           <div className="flex items-end justify-end gap-2">
             <Badge tone="purple">{entries.length} séance{entries.length > 1 ? 's' : ''}</Badge>
           </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 px-0.5">
+          <span className="text-[10px] font-bold text-muted">Filières :</span>
+          {['', ...FEATURED_SPECIALTIES].map((code) => (
+            <button
+              key={code || 'all'}
+              type="button"
+              onClick={() => { setSpecialtyCode(code); setGroupId('') }}
+              className={`rounded-full border px-3 py-1 text-[10px] font-bold transition ${
+                specialtyCode === code
+                  ? 'border-primary bg-primary text-white'
+                  : 'border-line bg-white text-[#59657a] hover:border-primary/40 hover:text-primary'
+              }`}
+            >
+              {code || 'Toutes'}
+            </button>
+          ))}
         </div>
 
         <WeeklyGrid

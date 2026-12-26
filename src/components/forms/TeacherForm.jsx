@@ -7,7 +7,7 @@ import Modal from '../ui/Modal'
 import Button from '../ui/Button'
 import Field from '../ui/Field'
 
-const defaults = { firstName: '', lastName: '', email: '', phone: '', specialtyCode: 'DSI', maxHours: 20 }
+const defaults = { firstName: '', lastName: '', email: '', phone: '', specialtyCode: '', maxHours: 20 }
 
 export default function TeacherForm({ open, onClose, teacher = null }) {
   const { data, saveEntity } = useData()
@@ -23,7 +23,7 @@ export default function TeacherForm({ open, onClose, teacher = null }) {
       lastName: teacher.lastName ?? '',
       email: teacher.email ?? '',
       phone: teacher.phone ?? '',
-      specialtyCode: teacher.specialtyCode ?? 'DSI',
+      specialtyCode: teacher.specialtyCode ?? '',
       maxHours: teacher.maxHours ?? 20,
     } : defaults)
   }, [open, teacher, reset])
@@ -43,6 +43,7 @@ export default function TeacherForm({ open, onClose, teacher = null }) {
           <Field label="Téléphone"><input className="input" {...register('phone')} /></Field>
           <Field label="Spécialité" error={errors.specialtyCode}>
             <select className="input" {...register('specialtyCode')}>
+              <option value="">Sélectionner</option>
               {(data?.specialties ?? []).map((s) => <option key={s.id} value={s.code}>{s.code} — {s.name}</option>)}
             </select>
           </Field>

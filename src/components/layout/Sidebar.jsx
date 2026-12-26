@@ -1,7 +1,7 @@
 import React from 'react'
 import { NavLink } from 'react-router-dom'
 import {
-  LayoutDashboard, CalendarRange, Table2, Building2, FileCheck2, Presentation,
+  LayoutDashboard, CalendarRange, BookOpen, Users, FileCheck2, Presentation,
   LogOut, ShieldCheck, GraduationCap, X,
 } from 'lucide-react'
 import { currentWeekInfo, ROLE_LABELS } from '../../constants/academic'
@@ -9,9 +9,9 @@ import { useAuth } from '../../context/AuthContext'
 
 export const NAV_ITEMS = [
   { to: '/', label: 'Tableau de bord', icon: LayoutDashboard, end: true },
-  { to: '/emploi-etudiants', label: 'Emploi L1 / L3 & Master', icon: CalendarRange },
-  { to: '/grille-enseignants', label: 'Grille Enseignants', icon: Table2 },
-  { to: '/grille-salles', label: 'Grille Salles & Labos', icon: Building2 },
+  { to: '/emploi-du-temps', label: 'Emploi du temps', icon: CalendarRange },
+  { to: '/matieres', label: 'Matières', icon: BookOpen },
+  { to: '/groupes', label: 'Groupes', icon: Users },
   { to: '/examens', label: 'Emploi des Examens', icon: FileCheck2 },
   { to: '/evenements', label: 'Événements & Soutenances', icon: Presentation },
 ]
@@ -30,7 +30,7 @@ export default function Sidebar({ mobileOpen, onClose }) {
           </div>
           <div className="hidden min-w-0 md:block">
             <strong className="block text-[13px] font-extrabold text-navy">SupNum Chrono</strong>
-            <small className="block text-[10px] text-muted">Gestion Académique · DSI</small>
+            <small className="block text-[10px] text-muted">Gestion Académique</small>
           </div>
           <button type="button" onClick={onClose} className="ml-auto rounded-md p-1 text-muted md:hidden" aria-label="Fermer le menu">
             <X size={16} />

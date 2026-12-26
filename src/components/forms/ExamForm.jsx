@@ -12,7 +12,7 @@ import { AlertTriangle } from 'lucide-react'
 import { useMemo } from 'react'
 
 const today = () => new Date().toISOString().slice(0, 10)
-const defaults = { title: '', courseId: '', levelCode: 'L1', specialtyCode: 'DSI', groupId: '', teacherId: '', supervisorId: '', roomId: '', examDate: today(), period: 0, duration: 120, type: 'Partiel' }
+const defaults = { title: '', courseId: '', levelCode: 'L1', specialtyCode: '', groupId: '', teacherId: '', supervisorId: '', roomId: '', examDate: today(), period: 0, duration: 120, type: 'Partiel' }
 
 export default function ExamForm({ open, onClose, exam = null }) {
   const { data, saveExam } = useData()
@@ -27,7 +27,7 @@ export default function ExamForm({ open, onClose, exam = null }) {
       title: exam.title ?? '',
       courseId: exam.courseId ?? '',
       levelCode: exam.levelCode ?? 'L1',
-      specialtyCode: exam.specialtyCode ?? 'DSI',
+      specialtyCode: exam.specialtyCode ?? '',
       groupId: exam.groupId ?? '',
       teacherId: exam.teacherId ?? '',
       supervisorId: exam.supervisorId ?? '',
@@ -68,7 +68,7 @@ export default function ExamForm({ open, onClose, exam = null }) {
             <select className="input" {...register('type')}>{EXAM_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}</select>
           </Field>
           <Field label="Niveau"><select className="input" {...register('levelCode')}>{(data?.levels ?? []).map((l) => <option key={l.id} value={l.code}>{l.code}</option>)}</select></Field>
-          <Field label="Filière"><select className="input" {...register('specialtyCode')}>{(data?.specialties ?? []).map((s) => <option key={s.id} value={s.code}>{s.code}</option>)}</select></Field>
+          <Field label="Filière" error={errors.specialtyCode}><select className="input" {...register('specialtyCode')}><option value="">Sélectionner</option>{(data?.specialties ?? []).map((s) => <option key={s.id} value={s.code}>{s.code}</option>)}</select></Field>
           <Field label="Groupe" error={errors.groupId}>
             <select className="input" {...register('groupId')}>
               <option value="">Sélectionner</option>

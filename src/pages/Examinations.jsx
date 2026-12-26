@@ -7,7 +7,7 @@ import { useData } from '../context/DataContext'
 import { useAuth } from '../context/AuthContext'
 import { useLookup } from '../hooks/useLookup'
 import { canManageAcademicData } from '../services/authService'
-import { PERIODS } from '../constants/academic'
+import { FEATURED_SPECIALTIES, PERIODS } from '../constants/academic'
 import { exportToExcel, exportToICS, exportToPDF } from '../utils/exportUtils'
 import PageHeader from '../components/ui/PageHeader'
 import Button from '../components/ui/Button'
@@ -86,6 +86,24 @@ export default function Examinations() {
             </select>
           </label>
           <Badge tone="purple" className="ml-auto">{filtered.length} examen{filtered.length > 1 ? 's' : ''}</Badge>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 px-0.5">
+          <span className="text-[10px] font-bold text-muted">Filières :</span>
+          {['', ...FEATURED_SPECIALTIES].map((code) => (
+            <button
+              key={code || 'all'}
+              type="button"
+              onClick={() => setSpecialtyCode(code)}
+              className={`rounded-full border px-3 py-1 text-[10px] font-bold transition ${
+                specialtyCode === code
+                  ? 'border-primary bg-primary text-white'
+                  : 'border-line bg-white text-[#59657a] hover:border-primary/40 hover:text-primary'
+              }`}
+            >
+              {code || 'Toutes'}
+            </button>
+          ))}
         </div>
 
         <section className="surface p-4">

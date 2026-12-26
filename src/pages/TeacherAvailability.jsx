@@ -8,7 +8,7 @@ import { canManageAcademicData, canEditScheduleEntry } from '../services/authSer
 import { getEntriesForTeacher, getTeacherHours } from '../services/teacherService'
 import { searchScheduleEntries } from '../services/scheduleService'
 import { exportExcelSchedule, exportGoogleSitesCsv, exportWeeklyGrid } from '../utils/exportUtils'
-import { DAYS, PERIODS } from '../constants/academic'
+import { DAYS, FEATURED_SPECIALTIES, PERIODS } from '../constants/academic'
 import PageHeader from '../components/ui/PageHeader'
 import Button from '../components/ui/Button'
 import Badge from '../components/ui/Badge'
@@ -26,6 +26,7 @@ export default function TeacherAvailability() {
   const [selectedTeacherId, setSelectedTeacherId] = useState('')
   const [search, setSearch] = useState('')
   const [directorySearch, setDirectorySearch] = useState('')
+  const [specialtyCode, setSpecialtyCode] = useState('')
   const [formOpen, setFormOpen] = useState(false)
   const [editingEntry, setEditingEntry] = useState(null)
   const [initialSlot, setInitialSlot] = useState({})
@@ -35,8 +36,10 @@ export default function TeacherAvailability() {
   const [editingTeacher, setEditingTeacher] = useState(null)
 
   const canManage = canManageAcademicData(user?.role)
-  const teachers = data?.teachers ?? []
-  const activeTeacherId = selectedTeacherId || teachers[0]?.id || ''
+  const teachers = (data?.teachers ?? []).filter((t) => !specialtyCode || t.specialtyCode === specialtyCode)
+  const activeTeacherId = teachers.some((t) => t.id === selectedTeacherId)
+    ? selectedTeacherId
+    : (teachers[0]?.id ?? '')
   const teacherEntries = useMemo(() => getEntriesForTeacher(data?.scheduleEntries ?? [], activeTeacherId), [data?.scheduleEntries, activeTeacherId])
   const visibleEntries = useMemo(
     () => searchScheduleEntries(teacherEntries, search, data),
@@ -108,6 +111,22 @@ export default function TeacherAvailability() {
             </select>
             <Badge tone="purple">{weeklyHours} h / {activeTeacher?.maxHours ?? 20} h</Badge>
           </label>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {['', ...FEATURED_SPECIALTIES].map((code) => (
+              <button
+                key={code || 'all'}
+                type="button"
+                onClick={() => setSpecialtyCode(code)}
+                className={`rounded-full border px-2.5 py-1 text-[10px] font-bold transition ${
+                  specialtyCode === code
+                    ? 'border-primary bg-primary text-white'
+                    : 'border-line bg-white text-[#59657a] hover:border-primary/40 hover:text-primary'
+                }`}
+              >
+                {code || 'Toutes'}
+              </button>
+            ))}
+          </div>
 
           <div className="flex flex-wrap items-center gap-2">
             <div className="flex items-center gap-3 text-[10px] text-[#788396]">

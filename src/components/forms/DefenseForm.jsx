@@ -10,7 +10,7 @@ import Button from '../ui/Button'
 import Field from '../ui/Field'
 
 const today = () => new Date().toISOString().slice(0, 10)
-const defaults = { title: '', studentId: '', levelCode: 'L3', specialtyCode: 'DSI', defenseDate: today(), startTime: '10:00', endTime: '11:00', roomId: '', supervisorId: '', jury: '' }
+const defaults = { title: '', studentId: '', levelCode: 'L3', specialtyCode: '', defenseDate: today(), startTime: '10:00', endTime: '11:00', roomId: '', supervisorId: '', jury: '' }
 
 export default function DefenseForm({ open, onClose, defense = null }) {
   const { data, saveDefense } = useData()
@@ -25,7 +25,7 @@ export default function DefenseForm({ open, onClose, defense = null }) {
       title: defense.title ?? '',
       studentId: defense.studentId ?? '',
       levelCode: defense.levelCode ?? 'L3',
-      specialtyCode: defense.specialtyCode ?? 'DSI',
+      specialtyCode: defense.specialtyCode ?? '',
       defenseDate: defense.defenseDate ?? today(),
       startTime: defense.startTime ?? '10:00',
       endTime: defense.endTime ?? '11:00',
@@ -68,7 +68,7 @@ export default function DefenseForm({ open, onClose, defense = null }) {
             </select>
           </Field>
           <Field label="Niveau"><select className="input" {...register('levelCode')}>{(data?.levels ?? []).map((l) => <option key={l.id} value={l.code}>{l.code}</option>)}</select></Field>
-          <Field label="Filière"><select className="input" {...register('specialtyCode')}>{(data?.specialties ?? []).map((s) => <option key={s.id} value={s.code}>{s.code}</option>)}</select></Field>
+          <Field label="Filière" error={errors.specialtyCode}><select className="input" {...register('specialtyCode')}><option value="">Sélectionner</option>{(data?.specialties ?? []).map((s) => <option key={s.id} value={s.code}>{s.code}</option>)}</select></Field>
           <Field label="Date" error={errors.defenseDate}><input className="input" type="date" {...register('defenseDate')} /></Field>
           <Field label="Salle" error={errors.roomId}>
             <select className="input" {...register('roomId')}>
