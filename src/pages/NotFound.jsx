@@ -1,15 +1,15 @@
-import React from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowLeft, Compass } from 'lucide-react'
-import Button from '../components/ui/Button'
 
 export default function NotFound() {
   return (
-    <div className="flex min-h-[70vh] flex-col items-center justify-center p-6 text-center">
-      <div className="mb-4 grid h-12 w-12 place-items-center rounded-xl bg-primary-light text-primary"><Compass size={22} /></div>
-      <h1 className="text-[20px] font-extrabold text-navy">Page introuvable</h1>
-      <p className="mt-1 text-[11px] text-muted">La page demandée n’existe pas ou a été déplacée.</p>
-      <Link to="/" className="mt-5"><Button><ArrowLeft size={14} /> Retour au tableau de bord</Button></Link>
+    <div className="mx-auto flex max-w-md flex-col items-start px-6 pt-20 lg:pt-32">
+      <p className="text-5xl font-semibold tracking-tight text-primary-ink">404</p>
+      <h1 className="mt-3 text-xl font-semibold">Cette page n’existe pas</h1>
+      <p className="mt-2 text-muted">L’adresse est peut-être incomplète ou la page a été déplacée. Retrouvez votre planning ou revenez à l’accueil.</p>
+      <div className="mt-6 flex flex-wrap gap-3">
+        <Link to="/emploi-du-temps" className="btn btn-primary">Voir l’emploi du temps</Link>
+        <Link to="/" className="btn btn-secondary">Tableau de bord</Link>
+      </div>
     </div>
   )
 }

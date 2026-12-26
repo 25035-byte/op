@@ -8,6 +8,7 @@ export function useLookup() {
     return {
       course: (id) => byId(data?.courses ?? [], id),
       group: (id) => byId(data?.groups ?? [], id),
+      student: (id) => byId(data?.students ?? [], id),
       room: (id) => byId(data?.rooms ?? [], id),
       teacher: (id) => byId(data?.teachers ?? [], id),
       teacherName: (id) => {

@@ -11,9 +11,11 @@
     "test": "node tests/run.mjs"
   },
   "dependencies": {
+    "@fontsource-variable/inter": "^6.0.0",
     "@hookform/resolvers": "^3.9.1",
     "@supabase/supabase-js": "^2.47.10",
     "date-fns": "^4.1.0",
+    "framer-motion": "^11.18.2",
     "jspdf": "^2.5.2",
     "jspdf-autotable": "^3.8.4",
     "lucide-react": "^0.468.0",

@@ -1,6 +1,7 @@
 import { insertRecord, updateRecord, deleteRecord } from '../lib/repository'
 import { detectScheduleConflicts } from '../utils/conflictDetection'
 import { buildConflictContext } from './teacherService'
+import { matchesSearch } from '../utils/text'
 
 export const getEntriesForTeacher = (entries, teacherId) =>
   entries.filter((e) => e.teacherId === teacherId)
@@ -12,8 +13,7 @@ export const getEntriesForDayPeriod = (entries, day, period) =>
   entries.filter((e) => Number(e.day) === Number(day) && Number(e.period) === Number(period))
 
 export const searchScheduleEntries = (entries, term, dataset) => {
-  const q = term.trim().toLowerCase()
-  if (!q) return entries
+  if (!term.trim()) return entries
   const ctx = buildConflictContext(dataset)
   return entries.filter((e) => {
     const haystack = [
@@ -22,8 +22,8 @@ export const searchScheduleEntries = (entries, term, dataset) => {
       ctx.groupName(e.groupId),
       ctx.courseLabel(e.courseId),
       e.sessionType,
-    ].join(' ').toLowerCase()
-    return haystack.includes(q)
+    ].join(' ')
+    return matchesSearch(haystack, term)
   })
 }
 

@@ -1,85 +1,79 @@
-import React, { useState } from 'react'
+import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Lock, Mail, ShieldCheck } from 'lucide-react'
+import { ChevronRight, Eye, EyeOff, Moon, Sun } from 'lucide-react'
 import { loginSchema } from '../utils/validators'
-import { DEMO_ACCOUNTS } from '../services/authService'
+import { DEMO_ACCOUNTS, DEMO_PASSWORD, showDemoAccounts } from '../services/authService'
 import { useAuth } from '../context/AuthContext'
-import Button from '../components/ui/Button'
+import { useTheme } from '../context/ThemeContext'
+import Button, { IconButton } from '../components/ui/Button'
 import Field from '../components/ui/Field'
+import Logo from '../components/layout/Logo'
 
 export default function Login() {
-  const { login, isSupabaseConfigured } = useAuth()
+  const { login } = useAuth()
+  const { theme, toggleTheme } = useTheme()
   const [error, setError] = useState('')
-  const {
-    register,
-    handleSubmit,
-    setValue,
-    formState: { errors, isSubmitting },
-  } = useForm({ resolver: zodResolver(loginSchema), defaultValues: { email: 'scolarite@supnum.mr', password: 'supnum2026' } })
+  const [visible, setVisible] = useState(false)
+  const [pendingDemo, setPendingDemo] = useState('')
+  const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm({ resolver: zodResolver(loginSchema), defaultValues: { email: '', password: '' } })
+  const busy = isSubmitting || Boolean(pendingDemo)
 
-  const onSubmit = async (values) => {
+  const connect = async ({ email, password }) => {
     setError('')
     try {
-      await login(values.email, values.password)
+      await login(email, password)
     } catch (err) {
       setError(err.message)
     }
   }
+  const connectDemo = async (email) => {
+    setPendingDemo(email)
+    await connect({ email, password: DEMO_PASSWORD })
+    setPendingDemo('')
+  }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-canvas p-4">
-      <div className="w-full max-w-md rounded-2xl border border-line bg-white p-7 shadow-card">
-        <div className="mb-6 flex items-center gap-3">
-          <div className="grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-[#6046e8] to-[#3924aa] text-sm font-extrabold text-white">SN</div>
-          <div>
-            <h1 className="text-[17px] font-extrabold text-navy">SupNum Chrono</h1>
-            <p className="text-[10px] text-muted">Gestion Académique · Institut Supérieur du Numérique</p>
-          </div>
-        </div>
+    <div className="flex min-h-dvh flex-col px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-[max(.75rem,env(safe-area-inset-top))]">
+      <div className="flex justify-end"><IconButton label={theme === 'dark' ? 'Passer en mode clair' : 'Passer en mode sombre'} icon={theme === 'dark' ? Sun : Moon} tipSide="end" onClick={toggleTheme} /></div>
+      <main className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center py-6">
+        <Logo className="h-12 w-12" />
+        <h1 className="mt-5 text-2xl font-semibold tracking-tight">SupNum Chrono</h1>
+        <p className="mt-1 text-muted">Connectez-vous pour consulter vos emplois du temps, examens et événements.</p>
 
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-3.5">
+        <form noValidate onSubmit={handleSubmit(connect)} className="mt-7 space-y-4">
           <Field label="Adresse email" error={errors.email}>
-            <div className="relative">
-              <Mail size={14} className="absolute left-3 top-3 text-muted" />
-              <input className="input pl-9" type="email" placeholder="prenom.nom@supnum.mr" {...register('email')} />
-            </div>
+            <input className="input lg:!h-11" type="email" inputMode="email" autoComplete="username" autoCapitalize="none" spellCheck="false" placeholder="prenom.nom@supnum.mr" {...register('email')} />
           </Field>
-          <Field label="Mot de passe" error={errors.password}>
-            <div className="relative">
-              <Lock size={14} className="absolute left-3 top-3 text-muted" />
-              <input className="input pl-9" type="password" placeholder="••••••••" {...register('password')} />
-            </div>
-          </Field>
-
-          {error && <p className="rounded-lg bg-busy-bg px-3 py-2 text-[11px] font-semibold text-busy-accent">{error}</p>}
-
-          <Button type="submit" className="w-full py-2.5" disabled={isSubmitting}>
-            {isSubmitting ? 'Connexion...' : 'Se connecter'}
-          </Button>
+          <div className="relative">
+            <Field label="Mot de passe" error={errors.password}>
+              <input className="input pr-12 lg:!h-11" type={visible ? 'text' : 'password'} autoComplete="current-password" {...register('password')} />
+            </Field>
+            <button type="button" onClick={() => setVisible((v) => !v)} aria-pressed={visible} aria-label={visible ? 'Masquer le mot de passe' : 'Afficher le mot de passe'} className="absolute right-0 top-[1.625rem] grid h-11 w-11 place-items-center rounded-lg text-muted hover:text-ink">
+              {visible ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
+            </button>
+          </div>
+          <div role="alert">{error && <p className="rounded-lg bg-danger-soft px-3 py-2.5 font-medium text-danger-ink">{error}</p>}</div>
+          <Button type="submit" className="w-full lg:!h-11" loading={isSubmitting} disabled={busy}>Se connecter</Button>
         </form>
 
-        {!isSupabaseConfigured && (
-          <div className="mt-6 border-t border-line pt-5">
-            <div className="mb-2 flex items-center gap-1.5 text-[10px] font-bold text-[#59657a]">
-              <ShieldCheck size={13} className="text-primary" /> Comptes de démonstration (mot de passe : supnum2026)
-            </div>
-            <div className="grid gap-1.5">
+        {showDemoAccounts && (
+          <section aria-labelledby="demo" className="mt-8 border-t border-line pt-5">
+            <h2 id="demo" className="font-semibold">Découvrir en mode démonstration</h2>
+            <p className="mt-1 text-muted">Les données restent dans ce navigateur, sans lien avec une base de production.</p>
+            <ul className="panel mt-3 divide-y divide-line">
               {DEMO_ACCOUNTS.map((a) => (
-                <button
-                  key={a.email}
-                  type="button"
-                  onClick={() => { setValue('email', a.email); setValue('password', 'supnum2026'); setError('') }}
-                  className="flex items-center justify-between rounded-lg border border-line px-3 py-2 text-left text-[10px] hover:border-primary/40 hover:bg-primary-light/40"
-                >
-                  <span className="font-bold text-navy">{a.label}</span>
-                  <span className="text-muted">{a.email}</span>
-                </button>
+                <li key={a.email}>
+                  <button type="button" disabled={busy} onClick={() => connectDemo(a.email)} className="flex min-h-14 w-full items-center gap-3 px-4 py-2 text-left hover:bg-subtle disabled:opacity-50">
+                    <span className="min-w-0 flex-1"><span className="block font-medium">{a.label}</span><span className="block break-all text-[13px] text-muted">{a.email}</span></span>
+                    <ChevronRight size={17} className="shrink-0 text-muted" aria-hidden="true" />
+                  </button>
+                </li>
               ))}
-            </div>
-          </div>
+            </ul>
+          </section>
         )}
-      </div>
+      </main>
     </div>
   )
 }

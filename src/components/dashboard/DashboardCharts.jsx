@@ -1,50 +1,59 @@
-import React from 'react'
-import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, PieChart, Pie, Cell, Legend } from 'recharts'
-import { DAYS, PERIODS } from '../../constants/academic'
+import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { DAYS, SESSION_TYPES } from '../../constants/academic'
+import { useTheme } from '../../context/ThemeContext'
+import { useMediaQuery } from '../../hooks/useMediaQuery'
+import { plural } from '../../utils/text'
 
-const COLORS = ['#5137c9', '#159b70', '#bd3150', '#6b55df', '#f59e0b']
+const COLORS = {
+  light: { bar: '#5137C9', soft: '#A99CE6', grid: '#E2E8F0', text: '#475569', Cours: '#5137C9', TD: '#047857', TP: '#B45309' },
+  dark: { bar: '#8E7BF0', soft: '#5B4EA6', grid: '#2A3349', text: '#A3AEC3', Cours: '#8E7BF0', TD: '#1FA97C', TP: '#D9822B' },
+}
 
-export default function DashboardCharts({ entries }) {
-  const byDay = DAYS.map((d) => ({
-    name: d.short,
-    Séances: entries.filter((e) => Number(e.day) === d.id).length,
-  }))
-  const byType = ['Cours', 'TD', 'TP'].map((t) => ({
-    name: t,
-    value: entries.filter((e) => e.sessionType === t).length,
-  }))
+function DayTooltip({ active, payload }) {
+  if (!active || !payload?.length) return null
+  const { name, total } = payload[0].payload
+  return <div className="rounded-lg border border-line bg-surface px-3 py-2 shadow-pop"><p className="text-muted">{name}</p><p className="font-semibold">{plural(total, 'séance')}</p></div>
+}
+
+export default function DashboardCharts({ entries, today }) {
+  const { theme } = useTheme()
+  const reduced = useMediaQuery('(prefers-reduced-motion: reduce)')
+  const c = COLORS[theme]
+  const byDay = DAYS.map((d) => ({ id: d.id, name: d.label, short: d.short, total: entries.filter((e) => Number(e.day) === d.id).length }))
+  const byType = SESSION_TYPES.map((type) => ({ type, total: entries.filter((e) => e.sessionType === type).length }))
+  const total = entries.length
+  const tick = { fontSize: 12, fill: c.text }
+
   return (
-    <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-      <div className="surface p-4 lg:col-span-2">
-        <h2 className="text-[12px] font-extrabold text-navy">Répartition des séances par jour</h2>
-        <p className="mt-0.5 text-[10px] text-muted">Volume horaire hebdomadaire ({PERIODS.length} créneaux / jour)</p>
-        <div className="mt-4 h-52">
+    <section aria-label="Répartition des séances" className="panel grid divide-y divide-line lg:grid-cols-[2fr_1fr] lg:divide-x lg:divide-y-0">
+      <div className="min-w-0 p-4 lg:p-5">
+        <h2 className="section-title">Séances par jour</h2>
+        <div className="mt-3 h-48 lg:h-52" role="img" aria-label={byDay.map((d) => `${d.name} : ${d.total}`).join(', ')}>
           <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={byDay} margin={{ top: 4, right: 8, left: -22, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#eef1f6" vertical={false} />
-              <XAxis dataKey="name" tick={{ fontSize: 10, fill: '#7c8799' }} axisLine={false} tickLine={false} />
-              <YAxis allowDecimals={false} tick={{ fontSize: 10, fill: '#7c8799' }} axisLine={false} tickLine={false} />
-              <Tooltip contentStyle={{ borderRadius: 10, border: '1px solid #e5eaf1', fontSize: 11 }} />
-              <Bar dataKey="Séances" fill="#5137c9" radius={[5, 5, 0, 0]} maxBarSize={36} />
+            <BarChart data={byDay} margin={{ top: 6, right: 4, left: -28, bottom: 0 }}>
+              <CartesianGrid stroke={c.grid} vertical={false} />
+              <XAxis dataKey="short" tick={tick} axisLine={false} tickLine={false} interval={0} />
+              <YAxis allowDecimals={false} tick={tick} axisLine={false} tickLine={false} />
+              <Tooltip content={<DayTooltip />} cursor={{ fill: c.grid, opacity: 0.45 }} />
+              <Bar dataKey="total" radius={[4, 4, 0, 0]} maxBarSize={36} isAnimationActive={!reduced} animationDuration={250}>
+                {byDay.map((d) => <Cell key={d.id} fill={d.id === today || today > 5 ? c.bar : c.soft} />)}
+              </Bar>
             </BarChart>
           </ResponsiveContainer>
         </div>
+        {today <= 5 && <p className="mt-1 text-[13px] text-muted">Aujourd’hui est en couleur pleine.</p>}
       </div>
-      <div className="surface p-4">
-        <h2 className="text-[12px] font-extrabold text-navy">Types de séances</h2>
-        <p className="mt-0.5 text-[10px] text-muted">Cours, travaux dirigés et pratiques</p>
-        <div className="mt-2 h-52">
-          <ResponsiveContainer width="100%" height="100%">
-            <PieChart>
-              <Pie data={byType} dataKey="value" nameKey="name" innerRadius={45} outerRadius={70} paddingAngle={3}>
-                {byType.map((entry, i) => <Cell key={entry.name} fill={COLORS[i]} />)}
-              </Pie>
-              <Tooltip contentStyle={{ borderRadius: 10, border: '1px solid #e5eaf1', fontSize: 11 }} />
-              <Legend wrapperStyle={{ fontSize: 10 }} />
-            </PieChart>
-          </ResponsiveContainer>
-        </div>
+      <div className="p-4 lg:p-5">
+        <h2 className="section-title">Types de séances</h2>
+        <ul className="mt-4 space-y-4">
+          {byType.map(({ type, total: count }) => (
+            <li key={type}>
+              <p className="flex justify-between gap-2"><span className="font-medium">{type}</span><span className="tabular-nums text-muted">{count} · {total ? Math.round((count / total) * 100) : 0} %</span></p>
+              <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-line"><div className="h-full rounded-full" style={{ width: `${total ? (count / total) * 100 : 0}%`, background: c[type] }} /></div>
+            </li>
+          ))}
+        </ul>
       </div>
-    </div>
+    </section>
   )
 }

@@ -107,7 +107,7 @@ export function detectEventConflicts(candidate, events = []) {
       conflicts.push({
         type: 'location',
         title: 'Lieu déjà réservé',
-        message: `« ${item.title} » se déroule déjà à ce lieu sur la même plage horaire (${item.startTime}–${item.endTime}).`,
+        message: `« ${item.title} » se déroule déjà à ce lieu sur la même plage horaire (${String(item.startTime).slice(0, 5)}–${String(item.endTime).slice(0, 5)}).`,
       })
     }
   }
@@ -135,4 +135,58 @@ export function isSlotFree(entries, { teacherId, roomId, groupId, day, period, i
 
 export function formatConflictMessage(conflicts) {
   return conflicts.map((c) => `• ${c.title} : ${c.message}`).join('\n')
+}
+
+/** Avertit, sans bloquer, lorsque l’effectif du groupe dépasse la capacité de la salle. */
+export function detectCapacityIssue({ groupId, roomId }, dataset) {
+  const group = dataset?.groups?.find((g) => g.id === groupId)
+  const room = dataset?.rooms?.find((r) => r.id === roomId)
+  if (!group?.size || !room?.capacity || Number(group.size) <= Number(room.capacity)) return null
+  return {
+    type: 'capacity',
+    title: 'Capacité insuffisante',
+    message: `${group.name} compte ${group.size} étudiants, ${room.name} offre ${room.capacity} places.`,
+  }
+}
+
+const dayOf = (iso) => (new Date(`${iso}T12:00:00`).getDay() + 6) % 7
+
+/**
+ * Compare une réservation datée (examen, événement, soutenance) à toutes les autres réservations,
+ * y compris les séances hebdomadaires. Ce sont des avertissements : un examen peut remplacer un cours.
+ */
+export function detectDatedOverlaps(candidate, dataset, ctx = {}) {
+  const { kind, id, date, startTime, endTime, roomId, groupId, teacherIds = [] } = candidate
+  if (!date || !startTime || !endTime) return []
+  const staff = teacherIds.filter(Boolean)
+  const warnings = []
+  const check = (other, label) => {
+    if (!rangesOverlap(startTime, endTime, other.startTime, other.endTime)) return
+    const shared = []
+    if (roomId && other.roomId === roomId) shared.push(ctx.roomName?.(roomId) ?? 'la salle')
+    if (groupId && other.groupId === groupId) shared.push(ctx.groupName?.(groupId) ?? 'le groupe')
+    staff.filter((t) => other.staff.includes(t)).forEach((t) => shared.push(ctx.teacherName?.(t) ?? 'l’enseignant'))
+    if (shared.length) warnings.push({ type: 'overlap', title: 'Chevauchement', message: `${shared.join(', ')} : déjà pris par ${label}.` })
+  }
+
+  for (const entry of dataset.scheduleEntries ?? []) {
+    if (Number(entry.day) !== dayOf(date)) continue
+    const period = getPeriod(entry.period)
+    if (!period) continue
+    check({ ...entry, startTime: period.start, endTime: period.end, staff: [entry.teacherId] },
+      `la séance hebdomadaire ${ctx.courseLabel?.(entry.courseId) ?? ''} (${getDayLabel(entry.day)} ${period.code})`)
+  }
+  for (const exam of dataset.examinations ?? []) {
+    if (exam.examDate !== date || (kind === 'exam' && exam.id === id)) continue
+    const start = getPeriod(exam.period)?.start
+    const endMinutes = timeToMinutes(start) + Number(exam.duration || 0)
+    check({ ...exam, startTime: start, endTime: `${Math.floor(endMinutes / 60)}:${endMinutes % 60}`, staff: [exam.teacherId, exam.supervisorId] }, `l’examen « ${exam.title} »`)
+  }
+  for (const event of kind === 'exam' ? dataset.events ?? [] : []) {
+    if (event.eventDate === date) check({ ...event, staff: [event.organizerId] }, `l’événement « ${event.title} »`)
+  }
+  for (const defense of kind === 'exam' ? dataset.defenses ?? [] : []) {
+    if (defense.defenseDate === date) check({ ...defense, staff: [defense.supervisorId] }, `la soutenance « ${defense.title} »`)
+  }
+  return warnings.filter((w, i, all) => all.findIndex((x) => x.message === w.message) === i)
 }

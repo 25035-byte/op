@@ -1,3 +1,6 @@
+import { addDays } from 'date-fns'
+import { toISODate, weekNumberOf, weekRangeLabel, weekStartOf } from '../utils/dates'
+
 export const DAYS = [
   { id: 0, label: 'Lundi', short: 'Lun' },
   { id: 1, label: 'Mardi', short: 'Mar' },
@@ -32,9 +35,8 @@ export const SPECIALTIES = [
   { code: 'IoT', name: 'Internet des Objets' },
 ]
 
-export const FEATURED_SPECIALTIES = ['DSI', 'IDS', 'RSS', 'IoT']
-
-export const SEMESTERS = ['S1', 'S2', 'S3', 'S4', 'S5', 'S6']
+/** Semestres de la licence (S1–S6) au master (S7–S10). */
+export const SEMESTERS = ['S1', 'S2', 'S3', 'S4', 'S5', 'S6', 'S7', 'S8', 'S9', 'S10']
 
 export const SESSION_TYPES = ['Cours', 'TD', 'TP']
 
@@ -59,20 +61,12 @@ export const EVENT_CATEGORIES = ['Soutenance', 'Conférence', 'Séminaire', 'Act
 export const ACADEMIC_YEAR = '2026–2027'
 
 export const currentWeekInfo = () => {
-  const now = new Date()
-  const day = now.getDay()
-  const diffToMonday = (day + 6) % 7
-  const monday = new Date(now)
-  monday.setDate(now.getDate() - diffToMonday)
-  const saturday = new Date(monday)
-  saturday.setDate(monday.getDate() + 5)
-  const start = Math.floor((monday - new Date(monday.getFullYear(), 0, 1)) / 86400000) + 1
-  const weekNumber = Math.ceil(start / 7)
-  const fmt = (d) => `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`
+  const monday = weekStartOf(new Date())
+  const weekNumber = weekNumberOf(monday)
   return {
     weekNumber,
-    label: `Semaine ${weekNumber} · ${fmt(monday)}–${fmt(saturday)}/${now.getFullYear()}`,
-    monday: monday.toISOString().slice(0, 10),
-    saturday: saturday.toISOString().slice(0, 10),
+    label: `Semaine ${weekNumber} · ${weekRangeLabel(monday)}`,
+    monday: toISODate(monday),
+    saturday: toISODate(addDays(monday, 5)),
   }
 }
