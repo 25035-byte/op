@@ -8,6 +8,7 @@ export default function WeeklyGrid({
   onAdd,
   onEntryClick,
   readOnly = false,
+  periods = PERIODS,
   filterFn,
   emptyMessage = 'Aucun créneau ne correspond à votre recherche.',
 }) {
@@ -29,7 +30,7 @@ export default function WeeklyGrid({
           </tr>
         </thead>
         <tbody>
-          {PERIODS.map((period) => (
+          {periods.map((period) => (
             <tr key={period.id}>
               <td className="rounded-bl-xl border-r border-b border-line bg-[#fbfcfe] px-2.5 py-2 text-left align-middle">
                 <div className="slot-time">

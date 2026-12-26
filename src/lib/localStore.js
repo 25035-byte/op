@@ -7,7 +7,7 @@ export function loadLocalData() {
     const raw = localStorage.getItem(STORAGE_KEY)
     if (raw) {
       const parsed = JSON.parse(raw)
-      if (parsed && parsed.version === 1) return parsed
+      if (parsed && parsed.version === 1) return { ...createSeedData(), ...parsed }
     }
   } catch {
     localStorage.removeItem(STORAGE_KEY)

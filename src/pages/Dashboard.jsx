@@ -5,7 +5,8 @@ import { fr } from 'date-fns/locale'
 import { useData } from '../context/DataContext'
 import { useLookup } from '../hooks/useLookup'
 import { getEntriesForDayPeriod } from '../services/scheduleService'
-import { currentWeekInfo, DAYS, PERIODS } from '../constants/academic'
+import { currentWeekInfo, DAYS } from '../constants/academic'
+import { usePeriods } from '../hooks/usePeriods'
 import PageHeader from '../components/ui/PageHeader'
 import StatCard from '../components/dashboard/StatCard'
 import DashboardCharts from '../components/dashboard/DashboardCharts'
@@ -15,6 +16,7 @@ import Badge from '../components/ui/Badge'
 export default function Dashboard() {
   const { data } = useData()
   const lookup = useLookup()
+  const periods = usePeriods()
   const week = currentWeekInfo()
 
   const entries = data?.scheduleEntries ?? []
@@ -39,12 +41,12 @@ export default function Dashboard() {
           <StatCard label="Enseignants" value={data?.teachers?.length ?? 0} icon={Users} tone="purple" hint="Corps pédagogique actif" />
           <StatCard label="Étudiants" value={data?.students?.length ?? 0} icon={GraduationCap} tone="blue" hint="Inscrits toutes filières" />
           <StatCard label="Salles & Labos" value={rooms.length} icon={Building2} tone="green" hint={`${rooms.filter((r) => r.kind === 'Laboratoire').length} laboratoires`} />
-          <StatCard label="Séances planifiées" value={entries.length} icon={BookOpen} tone="purple" hint={`${DAYS.length * PERIODS.length} créneaux / semaine`} />
+          <StatCard label="Séances planifiées" value={entries.length} icon={BookOpen} tone="purple" hint={`${DAYS.length * periods.length} créneaux / semaine`} />
         </div>
 
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <StatCard label="Salles disponibles" value={rooms.length - occupiedNow} icon={CalendarCheck} tone="green" hint={`Lundi ${PERIODS[0].code}`} />
-          <StatCard label="Salles occupées" value={occupiedNow} icon={Building2} tone="red" hint={`Lundi ${PERIODS[0].code}`} />
+          <StatCard label="Salles disponibles" value={rooms.length - occupiedNow} icon={CalendarCheck} tone="green" hint={`Lundi ${periods[0]?.code ?? "P1"}`} />
+          <StatCard label="Salles occupées" value={occupiedNow} icon={Building2} tone="red" hint={`Lundi ${periods[0]?.code ?? "P1"}`} />
           <StatCard label="Examens à venir" value={(data?.examinations ?? []).filter((e) => e.examDate >= today).length} icon={ClipboardList} tone="amber" hint="Partiels, finaux, rattrapages" />
           <StatCard label="Événements à venir" value={(data?.events ?? []).filter((e) => e.eventDate >= today).length} icon={CalendarCheck} tone="blue" hint="Soutenances & conférences" />
         </div>

@@ -7,6 +7,7 @@ import Courses from '../pages/Courses'
 import Groupes from '../pages/Groupes'
 import Enseignants from '../pages/Enseignants'
 import Salles from '../pages/Salles'
+import Plages from '../pages/Plages'
 import Examinations from '../pages/Examinations'
 import Events from '../pages/Events'
 import NotFound from '../pages/NotFound'
@@ -22,6 +23,7 @@ export default function AppRoutes() {
         <Route path="groupes" element={<Groupes />} />
         <Route path="enseignants" element={<Enseignants />} />
         <Route path="salles" element={<Salles />} />
+        <Route path="plages" element={<Plages />} />
         <Route path="examens" element={<Examinations />} />
         <Route path="evenements" element={<Events />} />
         <Route path="404" element={<NotFound />} />

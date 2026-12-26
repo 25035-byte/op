@@ -2,7 +2,8 @@ import React, { useEffect, useMemo, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { AlertTriangle } from 'lucide-react'
-import { DAYS, PERIODS, SESSION_TYPES } from '../../constants/academic'
+import { DAYS, SESSION_TYPES } from '../../constants/academic'
+import { usePeriods } from '../../hooks/usePeriods'
 import { scheduleEntrySchema } from '../../utils/validators'
 import { checkScheduleEntry } from '../../services/scheduleService'
 import { useData } from '../../context/DataContext'
@@ -25,6 +26,7 @@ const defaultValues = {
 export default function ScheduleEntryForm({ open, onClose, entry = null, initial = {} }) {
   const { data, saveEntry } = useData()
   const lookup = useLookup()
+  const periods = usePeriods()
   const [levelCode, setLevelCode] = useState('')
   const [specialtyCode, setSpecialtyCode] = useState('')
 
@@ -184,7 +186,7 @@ export default function ScheduleEntryForm({ open, onClose, entry = null, initial
 
           <Field label="Créneau" error={errors.period}>
             <select className="input" {...register('period')}>
-              {PERIODS.map((p) => <option key={p.id} value={p.id}>{p.code} · {p.label}</option>)}
+              {periods.map((p) => <option key={p.id} value={p.id}>{p.code} · {p.label}</option>)}
             </select>
           </Field>
 

@@ -3,7 +3,8 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { examSchema } from '../../utils/validators'
 import { checkExamConflicts } from '../../services/examService'
-import { EXAM_TYPES, PERIODS } from '../../constants/academic'
+import { EXAM_TYPES } from '../../constants/academic'
+import { usePeriods } from '../../hooks/usePeriods'
 import { useData } from '../../context/DataContext'
 import Modal from '../ui/Modal'
 import Button from '../ui/Button'
@@ -16,6 +17,7 @@ const defaults = { title: '', courseId: '', levelCode: 'L1', specialtyCode: '', 
 
 export default function ExamForm({ open, onClose, exam = null }) {
   const { data, saveExam } = useData()
+  const periods = usePeriods()
   const {
     register, handleSubmit, reset, watch, setValue,
     formState: { errors, isSubmitting },
@@ -95,7 +97,7 @@ export default function ExamForm({ open, onClose, exam = null }) {
           </Field>
           <Field label="Date" error={errors.examDate}><input className="input" type="date" {...register('examDate')} /></Field>
           <Field label="Créneau" error={errors.period}>
-            <select className="input" {...register('period')}>{PERIODS.map((p) => <option key={p.id} value={p.id}>{p.code} · {p.label}</option>)}</select>
+            <select className="input" {...register('period')}>{periods.map((p) => <option key={p.id} value={p.id}>{p.code} · {p.label}</option>)}</select>
           </Field>
           <Field label="Durée (minutes)" error={errors.duration}><input className="input" type="number" min="30" max="360" step="15" {...register('duration')} /></Field>
         </div>

@@ -6,7 +6,8 @@ import { useAuth } from '../context/AuthContext'
 import { useLookup } from '../hooks/useLookup'
 import { canManageAcademicData } from '../services/authService'
 import { exportExcelSchedule, exportGoogleSitesCsv, exportWeeklyGrid } from '../utils/exportUtils'
-import { DAYS, FEATURED_SPECIALTIES, PERIODS, SEMESTERS } from '../constants/academic'
+import { DAYS, FEATURED_SPECIALTIES, SEMESTERS } from '../constants/academic'
+import { usePeriods } from '../hooks/usePeriods'
 import PageHeader from '../components/ui/PageHeader'
 import Button from '../components/ui/Button'
 import Badge from '../components/ui/Badge'
@@ -18,6 +19,7 @@ export default function StudentTimetable() {
   const { data, deleteEntry } = useData()
   const { user } = useAuth()
   const lookup = useLookup()
+  const periods = usePeriods()
   const canManage = canManageAcademicData(user?.role)
 
   const [levelCode, setLevelCode] = useState('')
@@ -45,10 +47,10 @@ export default function StudentTimetable() {
     const term = search.trim().toLowerCase()
     if (!term) return base
     return base.filter((e) =>
-      `${lookup.courseLabel(e.courseId)} ${lookup.teacherName(e.teacherId)} ${lookup.room(e.roomId)?.name ?? ''} ${DAYS[e.day]?.label} ${PERIODS[e.period]?.code}`
+      `${lookup.courseLabel(e.courseId)} ${lookup.teacherName(e.teacherId)} ${lookup.room(e.roomId)?.name ?? ''} ${DAYS[e.day]?.label} ${periods.find((p) => p.id === Number(e.period))?.code ?? ''}`
         .toLowerCase().includes(term),
     )
-  }, [data?.scheduleEntries, activeGroupId, groups, courseId, search, lookup])
+  }, [data?.scheduleEntries, activeGroupId, groups, courseId, search, lookup, periods])
 
   const openAdd = (day = 0, period = 0) => {
     const course = (data?.courses ?? []).find((c) => c.id === courseId) ??
@@ -142,6 +144,7 @@ export default function StudentTimetable() {
         <WeeklyGrid
           entries={entries}
           lookup={lookup}
+          periods={periods}
           onAdd={(day, period) => canManage ? openAdd(day, period) : undefined}
           onEntryClick={(entry) => {
             if (!canManage) return
@@ -172,7 +175,7 @@ export default function StudentTimetable() {
               <tbody>
                 {entries.map((e) => (
                   <tr key={e.id} className="border-b border-line last:border-0 hover:bg-canvas/70">
-                    <td className="px-3 py-2 text-[10px] font-bold text-ink">{DAYS[e.day]?.label} · {PERIODS[e.period]?.code} ({PERIODS[e.period]?.label})</td>
+                    <td className="px-3 py-2 text-[10px] font-bold text-ink">{DAYS[e.day]?.label} · {periods.find((p) => p.id === Number(e.period))?.code} ({periods.find((p) => p.id === Number(e.period))?.label})</td>
                     <td className="px-3 py-2 text-[10px] font-bold text-navy">{lookup.courseLabel(e.courseId)}</td>
                     <td className="px-3 py-2 text-[10px] text-[#59657a]">{lookup.teacherName(e.teacherId)}</td>
                     <td className="px-3 py-2 text-[10px] text-[#59657a]">{lookup.room(e.roomId)?.name}</td>

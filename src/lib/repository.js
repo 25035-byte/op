@@ -5,6 +5,7 @@ import { ACADEMIC_YEAR, currentWeekInfo } from '../constants/academic'
 export const TABLES = {
   specialties: 'specialties',
   levels: 'academic_levels',
+  periods: 'periods',
   groups: 'groups',
   teachers: 'teachers',
   students: 'students',

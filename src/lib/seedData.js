@@ -1,4 +1,6 @@
-import { ACADEMIC_YEAR, currentWeekInfo } from '../constants/academic'
+import { ACADEMIC_YEAR, currentWeekInfo, PERIODS } from '../constants/academic'
+
+const periods = PERIODS.map((p) => ({ ...p, order: p.id + 1 }))
 
 export const uid = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
 
@@ -175,6 +177,7 @@ export function createSeedData() {
     week: currentWeekInfo(),
     specialties,
     levels,
+    periods,
     groups,
     teachers,
     students,
