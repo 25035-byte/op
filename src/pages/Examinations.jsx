@@ -1,170 +1,69 @@
-import React, { useMemo, useState } from 'react'
-import { CalendarDays, Download, FileSpreadsheet, FileText, Plus } from 'lucide-react'
-import { format, parseISO } from 'date-fns'
-import { fr } from 'date-fns/locale'
-import { toast } from 'sonner'
+import { useMemo } from 'react'
+import { CalendarPlus, FileCheck2 } from 'lucide-react'
 import { useData } from '../context/DataContext'
-import { useAuth } from '../context/AuthContext'
+import { useCreateParam } from '../hooks/useCreateParam'
 import { useLookup } from '../hooks/useLookup'
-import { canManageAcademicData } from '../services/authService'
-import { FEATURED_SPECIALTIES, PERIODS } from '../constants/academic'
-import { exportToExcel, exportToICS, exportToPDF } from '../utils/exportUtils'
-import PageHeader from '../components/ui/PageHeader'
-import Button from '../components/ui/Button'
+import { EXAM_TYPES, PERIODS } from '../constants/academic'
+import { examToCalendar, exportToICS } from '../utils/exportUtils'
+import { formatDate, toISODate } from '../utils/dates'
+import { addMinutes } from '../utils/timetable'
 import Badge from '../components/ui/Badge'
-import ConfirmDialog from '../components/ui/ConfirmDialog'
+import CatalogPage from '../components/catalog/CatalogPage'
 import ExamForm from '../components/forms/ExamForm'
+
+const TYPE_TONE = { Partiel: 'info', Final: 'danger', Rattrapage: 'warning' }
 
 export default function Examinations() {
   const { data, deleteExam } = useData()
-  const { user } = useAuth()
   const lookup = useLookup()
-  const canManage = canManageAcademicData(user?.role)
+  const create = useCreateParam()
+  const today = toISODate(new Date())
+  const items = useMemo(() => data.examinations.map((e) => ({ ...e, moment: e.examDate >= today ? 'À venir' : 'Passé' })), [data.examinations, today])
+  const filters = useMemo(() => [
+    { key: 'levelCode', label: 'Niveau', get: (e) => e.levelCode },
+    { key: 'specialtyCode', label: 'Filière', allLabel: 'Toutes', get: (e) => e.specialtyCode },
+    { key: 'groupId', label: 'Groupe', get: (e) => e.groupId, optionLabel: (id) => lookup.group(id)?.name ?? '—' },
+    { key: 'roomId', label: 'Salle', allLabel: 'Toutes', get: (e) => e.roomId, optionLabel: (id) => lookup.room(id)?.name ?? '—' },
+    { key: 'type', label: 'Type', get: (e) => e.type, order: EXAM_TYPES },
+    { key: 'moment', label: 'Période', allLabel: 'Toutes', get: (e) => e.moment, order: ['À venir', 'Passé'] },
+  ], [lookup])
+  const searchText = useMemo(() => (e) => [
+    e.title, lookup.courseLabel(e.courseId), lookup.group(e.groupId)?.name, lookup.room(e.roomId)?.name, lookup.teacherName(e.teacherId), e.supervisorId && lookup.teacherName(e.supervisorId), e.type,
+  ].filter(Boolean).join(' '), [lookup])
 
-  const [levelCode, setLevelCode] = useState('')
-  const [specialtyCode, setSpecialtyCode] = useState('')
-  const [type, setType] = useState('')
-  const [search, setSearch] = useState('')
-  const [formOpen, setFormOpen] = useState(false)
-  const [editingExam, setEditingExam] = useState(null)
-  const [deleteTarget, setDeleteTarget] = useState(null)
-
-  const filtered = useMemo(() => {
-    const term = search.trim().toLowerCase()
-    return (data?.examinations ?? [])
-      .filter((e) =>
-        (!levelCode || e.levelCode === levelCode) &&
-        (!specialtyCode || e.specialtyCode === specialtyCode) &&
-        (!type || e.type === type),
-      )
-      .filter((e) => !term || `${e.title} ${lookup.courseLabel(e.courseId)} ${lookup.group(e.groupId)?.name ?? ''} ${lookup.room(e.roomId)?.name ?? ''} ${lookup.teacherName(e.teacherId)}`.toLowerCase().includes(term))
-      .sort((a, b) => `${a.examDate}-${a.period}`.localeCompare(`${b.examDate}-${b.period}`))
-  }, [data?.examinations, levelCode, specialtyCode, type, search, lookup])
-
-  const rows = filtered.map((e) => [
-    format(parseISO(e.examDate), 'dd/MM/yyyy', { locale: fr }),
-    `${PERIODS[e.period]?.code ?? ''} · ${PERIODS[e.period]?.label ?? ''}`,
-    e.title,
-    `${e.levelCode} ${e.specialtyCode}`,
-    lookup.group(e.groupId)?.name ?? '—',
-    lookup.teacherName(e.teacherId),
-    e.supervisorId ? lookup.teacherName(e.supervisorId) : '—',
-    lookup.room(e.roomId)?.name ?? '—',
-    e.type,
-  ])
+  const slot = (e) => `${PERIODS[e.period]?.code ?? ''} · ${PERIODS[e.period]?.label ?? ''}`
+  const hours = (e) => `${PERIODS[e.period]?.start}–${addMinutes(PERIODS[e.period]?.start, e.duration)}`
+  const supervisor = (e) => (e.supervisorId ? lookup.teacherName(e.supervisorId) : '—')
+  const badge = (e) => <Badge tone={TYPE_TONE[e.type]}>{e.type}</Badge>
 
   return (
-    <>
-      <PageHeader
-        title="Emploi des Examens"
-        subtitle="Calendrier des partiels, examens finaux et rattrapages avec affectation des salles et surveillants"
-        search={search}
-        onSearch={setSearch}
-        actions={[
-          <Button key="pdf" variant="outline" onClick={() => exportToPDF('Planning des examens', ['Date', 'Créneau', 'Examen', 'Niveau', 'Groupe', 'Responsable', 'Surveillant', 'Salle', 'Type'], rows, 'emploi-examens.pdf')}><FileText size={13} /> PDF</Button>,
-          <Button key="xls" variant="outline" onClick={() => exportToExcel(['Date', 'Créneau', 'Examen', 'Niveau', 'Groupe', 'Responsable', 'Surveillant', 'Salle', 'Type'], rows, 'emploi-examens.xlsx', 'Examens')}><FileSpreadsheet size={13} /> Excel</Button>,
-          <Button key="ics" variant="export" onClick={() => { exportToICS(filtered.map((e) => ({ id: e.id, title: e.title, date: e.examDate, startTime: PERIODS[e.period]?.start, endTime: PERIODS[e.period]?.end, location: lookup.room(e.roomId)?.name })), 'examens.ics'); toast.success('Calendrier ICS téléchargé.') }}><Download size={13} /> Calendrier</Button>,
-          canManage && <Button key="add" onClick={() => { setEditingExam(null); setFormOpen(true) }}><Plus size={14} /> Nouvel examen</Button>,
-        ].filter(Boolean)}
-      />
-
-      <div className="space-y-4 p-4 sm:p-5">
-        <div className="surface flex flex-wrap items-end gap-3 px-3.5 py-3">
-          <label><span className="label">Niveau</span>
-            <select className="input w-32" value={levelCode} onChange={(e) => setLevelCode(e.target.value)}>
-              <option value="">Tous</option>{(data?.levels ?? []).map((l) => <option key={l.id} value={l.code}>{l.code}</option>)}
-            </select>
-          </label>
-          <label><span className="label">Filière</span>
-            <select className="input w-36" value={specialtyCode} onChange={(e) => setSpecialtyCode(e.target.value)}>
-              <option value="">Toutes</option>{(data?.specialties ?? []).map((s) => <option key={s.id} value={s.code}>{s.code}</option>)}
-            </select>
-          </label>
-          <label><span className="label">Type</span>
-            <select className="input w-36" value={type} onChange={(e) => setType(e.target.value)}>
-              <option value="">Tous</option>{['Partiel', 'Final', 'Rattrapage'].map((t) => <option key={t} value={t}>{t}</option>)}
-            </select>
-          </label>
-          <Badge tone="purple" className="ml-auto">{filtered.length} examen{filtered.length > 1 ? 's' : ''}</Badge>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2 px-0.5">
-          <span className="text-[10px] font-bold text-muted">Filières :</span>
-          {['', ...FEATURED_SPECIALTIES].map((code) => (
-            <button
-              key={code || 'all'}
-              type="button"
-              onClick={() => setSpecialtyCode(code)}
-              className={`rounded-full border px-3 py-1 text-[10px] font-bold transition ${
-                specialtyCode === code
-                  ? 'border-primary bg-primary text-white'
-                  : 'border-line bg-white text-[#59657a] hover:border-primary/40 hover:text-primary'
-              }`}
-            >
-              {code || 'Toutes'}
-            </button>
-          ))}
-        </div>
-
-        <section className="surface p-4">
-          <div className="mb-3 flex items-center gap-2">
-            <CalendarDays size={15} className="text-primary" />
-            <h2 className="text-[13px] font-extrabold text-navy">Calendrier des examens</h2>
-          </div>
-          <div className="table-scroll overflow-x-auto">
-            <table className="w-full min-w-[900px] text-left">
-              <thead>
-                <tr>
-                  <th className="th-cell">Date</th>
-                  <th className="th-cell">Créneau</th>
-                  <th className="th-cell">Examen / Matière</th>
-                  <th className="th-cell">Niveau · Filière</th>
-                  <th className="th-cell">Groupe</th>
-                  <th className="th-cell">Responsable / Surveillant</th>
-                  <th className="th-cell">Salle</th>
-                  <th className="th-cell">Type</th>
-                  <th className="th-cell text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filtered.map((e) => (
-                  <tr key={e.id} className="border-b border-line last:border-0 hover:bg-canvas/70">
-                    <td className="px-3 py-2.5 text-[10px] font-bold text-navy">{format(parseISO(e.examDate), 'dd/MM/yyyy', { locale: fr })}</td>
-                    <td className="px-3 py-2.5 text-[10px] text-[#59657a]">{PERIODS[e.period]?.code} · {PERIODS[e.period]?.label}</td>
-                    <td className="px-3 py-2.5">
-                      <p className="text-[10px] font-extrabold text-navy">{e.title}</p>
-                      <p className="text-[9px] text-muted">{lookup.courseLabel(e.courseId)}</p>
-                    </td>
-                    <td className="px-3 py-2.5 text-[10px] text-[#59657a]">{e.levelCode} · {e.specialtyCode}</td>
-                    <td className="px-3 py-2.5 text-[10px] text-[#59657a]">{lookup.group(e.groupId)?.name ?? '—'}</td>
-                    <td className="px-3 py-2.5 text-[10px] text-[#59657a]">{lookup.teacherName(e.teacherId)}{e.supervisorId ? ` / ${lookup.teacherName(e.supervisorId)}` : ''}</td>
-                    <td className="px-3 py-2.5 text-[10px] text-[#59657a]">{lookup.room(e.roomId)?.name ?? '—'}</td>
-                    <td className="px-3 py-2.5"><Badge tone={e.type === 'Final' ? 'purple' : e.type === 'Rattrapage' ? 'amber' : 'grey'}>{e.type}</Badge></td>
-                    <td className="px-3 py-2.5 text-right">
-                      {canManage && (
-                        <>
-                          <Button variant="light" className="px-2 py-1" onClick={() => { setEditingExam(e); setFormOpen(true) }}>Modifier</Button>
-                          <Button variant="outline" className="ml-1.5 px-2 py-1 text-busy-accent" onClick={() => setDeleteTarget(e)}>Supprimer</Button>
-                        </>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-                {filtered.length === 0 && <tr><td colSpan="9" className="py-8 text-center text-[11px] text-muted">Aucun examen planifié pour ces filtres.</td></tr>}
-              </tbody>
-            </table>
-          </div>
-        </section>
-      </div>
-
-      <ExamForm open={formOpen} onClose={() => setFormOpen(false)} exam={editingExam} />
-      <ConfirmDialog
-        open={Boolean(deleteTarget)}
-        title="Supprimer cet examen ?"
-        message={`« ${deleteTarget?.title ?? ''} » sera retiré du calendrier des examens.`}
-        onConfirm={async () => { await deleteExam(deleteTarget.id, deleteTarget.title); setDeleteTarget(null) }}
-        onClose={() => setDeleteTarget(null)}
-      />
-    </>
+    <CatalogPage
+      storageKey="examens" title="Emploi des Examens" subtitle="Partiels, examens finaux et rattrapages." noun={['examen', 'examens']} emptyIcon={FileCheck2} startOpen={create}
+      items={items} searchText={searchText} searchPlaceholder="Examen, matière, salle…" filters={filters} defaultSort={{ key: 'date' }}
+      columns={[
+        { key: 'date', header: 'Date', sort: (e) => `${e.examDate}-${e.period}`, nowrap: true, render: (e) => <><span className="font-medium text-ink">{formatDate(e.examDate, 'EEE d MMM yyyy')}</span><span className="block tabular-nums">{hours(e)}</span></> },
+        { key: 'title', header: 'Examen', sort: (e) => e.title, opens: true, render: (e) => <>{e.title}<span className="block font-normal text-muted">{lookup.courseLabel(e.courseId)}</span></> },
+        { key: 'group', header: 'Groupe', sort: (e) => lookup.group(e.groupId)?.name, render: (e) => lookup.group(e.groupId)?.name ?? '—' },
+        { key: 'room', header: 'Salle', sort: (e) => lookup.room(e.roomId)?.name, render: (e) => lookup.room(e.roomId)?.name ?? '—' },
+        { key: 'staff', header: 'Responsable', sort: (e) => lookup.teacherName(e.teacherId), render: (e) => <>{lookup.teacherName(e.teacherId)}{e.supervisorId && <span className="block text-[13px]">Surv. {supervisor(e)}</span>}</> },
+        { key: 'type', header: 'Type', sort: (e) => e.type, render: badge },
+      ]}
+      card={(e) => ({
+        title: e.title,
+        lines: [<span key="d" className="font-medium text-ink"><span className="inline-block first-letter:uppercase">{formatDate(e.examDate, 'EEEE d MMMM')}</span>, {hours(e)}</span>, [lookup.room(e.roomId)?.name, lookup.group(e.groupId)?.name].filter(Boolean).join(' · ')],
+        badges: <>{badge(e)}<Badge>{e.levelCode} · {e.specialtyCode}</Badge>{e.moment === 'Passé' && <Badge>Passé</Badge>}</>,
+      })}
+      detailRows={(e) => [
+        ['Date', formatDate(e.examDate, 'EEEE d MMMM yyyy')], ['Horaire', hours(e)], ['Créneau', slot(e)], ['Durée', `${e.duration} min`], ['Matière', lookup.courseLabel(e.courseId)],
+        ['Groupe', lookup.group(e.groupId)?.name], ['Niveau', `${e.levelCode} · ${e.specialtyCode}`], ['Salle', lookup.room(e.roomId)?.name], ['Responsable', lookup.teacherName(e.teacherId)], ['Surveillant', supervisor(e)], ['Type', e.type],
+      ]}
+      exportConfig={{
+        title: 'Planning des examens', file: 'emploi-examens', sheet: 'Examens', headers: ['Date', 'Créneau', 'Examen', 'Niveau', 'Groupe', 'Responsable', 'Surveillant', 'Salle', 'Type'],
+        row: (e) => [formatDate(e.examDate), slot(e), e.title, `${e.levelCode} ${e.specialtyCode}`, lookup.group(e.groupId)?.name ?? '—', lookup.teacherName(e.teacherId), supervisor(e), lookup.room(e.roomId)?.name ?? '—', e.type],
+      }}
+      extraExports={[{ label: 'Calendrier', hint: 'Fichier ICS (Google, Apple, Outlook)', icon: CalendarPlus, run: (rows) => exportToICS(rows.map((e) => examToCalendar(e, lookup)), 'examens.ics') }]}
+      addLabel="Nouvel examen" Form={ExamForm} formProps={(exam) => ({ exam })}
+      deleteTitle="Supprimer cet examen ?" deleteText="sera retiré du calendrier des examens." onDelete={(e) => deleteExam(e.id, e.title)}
+    />
   )
 }

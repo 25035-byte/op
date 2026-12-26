@@ -1,16 +1,15 @@
-import React from 'react'
-
 const TONES = {
-  green: 'bg-free-pill text-free-text',
-  red: 'bg-busy-bg text-busy-accent',
-  purple: 'bg-primary-light text-primary',
-  grey: 'bg-[#eef1f6] text-[#59657a]',
-  amber: 'bg-amber-50 text-amber-700',
+  primary: 'bg-primary-soft text-primary-ink',
+  success: 'bg-success-soft text-success-ink',
+  warning: 'bg-warning-soft text-warning-ink',
+  danger: 'bg-danger-soft text-danger-ink',
+  info: 'bg-info-soft text-info-ink',
+  neutral: 'bg-subtle text-muted',
 }
 
-export default function Badge({ tone = 'grey', children, className = '' }) {
+export default function Badge({ tone = 'neutral', children, className = '' }) {
   return (
-    <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[9px] font-bold ${TONES[tone] ?? TONES.grey} ${className}`}>
+    <span className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md px-2 py-0.5 text-xs font-medium ${TONES[tone] ?? TONES.neutral} ${className}`}>
       {children}
     </span>
   )

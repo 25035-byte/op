@@ -1,5 +1,13 @@
 import { supabase, isSupabaseConfigured } from './supabase'
 import { ROLES } from '../constants/academic'
+import { toFrenchError } from '../utils/errors'
+
+/**
+ * Comptes de démonstration : proposés uniquement sans base Supabase, et désactivables
+ * avec VITE_SHOW_DEMO_ACCOUNTS=false. Ils n’existent pas dans la base de production.
+ */
+export const showDemoAccounts = !isSupabaseConfigured && import.meta.env?.VITE_SHOW_DEMO_ACCOUNTS !== 'false'
+export const DEMO_PASSWORD = 'supnum2026'
 
 export const DEMO_ACCOUNTS = [
   { email: 'admin@supnum.mr', role: ROLES.ADMIN, label: 'Administrateur' },
@@ -13,7 +21,7 @@ export async function signIn(email, password, dataset) {
   const normalized = email.trim().toLowerCase()
   if (isSupabaseConfigured) {
     const { data, error } = await supabase.auth.signInWithPassword({ email: normalized, password })
-    if (error) throw new Error('Identifiants invalides.')
+    if (error) throw new Error(error.status === 400 ? 'Adresse email ou mot de passe incorrect.' : toFrenchError(error))
     const { data: profile } = await supabase
       .from('profiles')
       .select('*')
@@ -31,7 +39,7 @@ export async function signIn(email, password, dataset) {
   const user = (dataset.users ?? []).find(
     (u) => u.email.toLowerCase() === normalized && u.password === password,
   )
-  if (!user) throw new Error('Email ou mot de passe incorrect.')
+  if (!user) throw new Error('Adresse email ou mot de passe incorrect.')
   const session = {
     id: user.id,
     email: user.email,

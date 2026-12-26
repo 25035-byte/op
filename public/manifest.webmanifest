@@ -1,0 +1,10 @@
+{
+  "name": "SupNum Chrono — Gestion Académique",
+  "short_name": "SupNum Chrono",
+  "lang": "fr",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F8FAFC",
+  "theme_color": "#FFFFFF",
+  "icons": [{ "src": "/logo.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

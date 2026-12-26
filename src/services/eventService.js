@@ -2,7 +2,7 @@ import { insertRecord, updateRecord, deleteRecord } from '../lib/repository'
 import { detectEventConflicts, detectDefenseConflicts } from '../utils/conflictDetection'
 
 export function checkEventConflicts(candidate, dataset) {
-  return detectEventConflicts(candidate, dataset.events)
+  return detectEventConflicts(candidate, [...(dataset.events ?? []), ...(dataset.defenses ?? [])])
 }
 
 export function checkDefenseConflicts(candidate, dataset) {

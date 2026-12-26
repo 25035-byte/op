@@ -1,149 +1,131 @@
-import React, { useMemo, useState } from 'react'
-import { CalendarDays, Download, FileSpreadsheet, FileText, Plus, Presentation } from 'lucide-react'
-import { format, parseISO } from 'date-fns'
-import { fr } from 'date-fns/locale'
-import { toast } from 'sonner'
+import { useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
+import { CalendarDays, CalendarPlus, Presentation } from 'lucide-react'
 import { useData } from '../context/DataContext'
-import { useAuth } from '../context/AuthContext'
+import { useCreateParam } from '../hooks/useCreateParam'
 import { useLookup } from '../hooks/useLookup'
-import { canManageAcademicData } from '../services/authService'
+import { useStoredState } from '../hooks/useStoredState'
 import { EVENT_CATEGORIES } from '../constants/academic'
-import { exportToExcel, exportToICS, exportToPDF } from '../utils/exportUtils'
-import PageHeader from '../components/ui/PageHeader'
-import Button from '../components/ui/Button'
+import { exportToICS } from '../utils/exportUtils'
+import { formatDate, formatTime, toISODate } from '../utils/dates'
 import Badge from '../components/ui/Badge'
-import ConfirmDialog from '../components/ui/ConfirmDialog'
+import Segmented from '../components/ui/Segmented'
+import CatalogPage from '../components/catalog/CatalogPage'
 import EventForm from '../components/forms/EventForm'
 import DefenseForm from '../components/forms/DefenseForm'
 
+const TABS = ['evenements', 'soutenances']
+const hours = (e) => `${formatTime(e.startTime)}–${formatTime(e.endTime)}`
+const CATEGORY_TONE = { Soutenance: 'primary', Conférence: 'info', Séminaire: 'success' }
+const dateColumn = (get) => ({
+  key: 'date', header: 'Date', sort: (e) => `${get(e)} ${e.startTime}`, nowrap: true,
+  render: (e) => <><span className="font-medium text-ink">{formatDate(get(e), 'EEE d MMM yyyy')}</span><span className="block tabular-nums">{hours(e)}</span></>,
+})
+const dateLine = (iso, e) => <span key="d" className="font-medium text-ink"><span className="inline-block first-letter:uppercase">{formatDate(iso, 'EEEE d MMMM')}</span>, {hours(e)}</span>
+const momentFilter = { key: 'moment', label: 'Période', allLabel: 'Toutes', get: (e) => e.moment, order: ['À venir', 'Passé'] }
+const calendarExport = (toEvent, file) => ({ label: 'Calendrier', hint: 'Fichier ICS (Google, Apple, Outlook)', icon: CalendarPlus, run: (rows) => exportToICS(rows.map(toEvent), file) })
+
 export default function Events() {
   const { data, deleteEvent } = useData()
-  const { user } = useAuth()
   const lookup = useLookup()
-  const canManage = canManageAcademicData(user?.role)
+  const create = useCreateParam()
+  const [params, setParams] = useSearchParams()
+  const [storedTab, setStoredTab] = useStoredState('evenements-onglet', 'evenements')
+  const [startOpen, setStartOpen] = useState(create)
+  const requested = TABS.includes(params.get('onglet')) ? params.get('onglet') : null
+  const tab = requested ?? storedTab
+  const today = toISODate(new Date())
 
-  const [tab, setTab] = useState('events')
-  const [category, setCategory] = useState('')
-  const [search, setSearch] = useState('')
-  const [eventFormOpen, setEventFormOpen] = useState(false)
-  const [defenseFormOpen, setDefenseFormOpen] = useState(false)
-  const [editing, setEditing] = useState(null)
-  const [deleteTarget, setDeleteTarget] = useState(null)
+  useEffect(() => {
+    if (!params.has('onglet')) return
+    if (requested) setStoredTab(requested)
+    setParams({}, { replace: true })
+  }, [params, requested, setParams, setStoredTab])
+  const changeTab = (value) => { setStartOpen(false); setStoredTab(value) }
 
-  const term = search.trim().toLowerCase()
-  const events = useMemo(() => (data?.events ?? [])
-    .filter((e) => !category || e.category === category)
-    .filter((e) => !term || `${e.title} ${e.description ?? ''} ${e.location ?? ''} ${e.category}`.toLowerCase().includes(term))
-    .sort((a, b) => a.eventDate.localeCompare(b.eventDate)), [data?.events, category, term])
-  const defenses = useMemo(() => (data?.defenses ?? [])
-    .filter((d) => !term || `${d.title} ${lookup.teacherName(d.supervisorId)} ${lookup.room(d.roomId)?.name ?? ''}`.toLowerCase().includes(term))
-    .sort((a, b) => a.defenseDate.localeCompare(b.defenseDate)), [data?.defenses, term, lookup])
+  const events = useMemo(() => data.events.map((e) => ({ ...e, moment: e.eventDate >= today ? 'À venir' : 'Passé' })), [data.events, today])
+  const defenses = useMemo(() => data.defenses.map((d) => ({ ...d, moment: d.defenseDate >= today ? 'À venir' : 'Passé' })), [data.defenses, today])
+  const placeOf = useMemo(() => (e) => e.location || lookup.room(e.roomId)?.name || '—', [lookup])
+  const studentOf = useMemo(() => (d) => { const s = lookup.student(d.studentId); return s ? `${s.firstName} ${s.lastName}` : '—' }, [lookup])
+  const organizerOf = useMemo(() => (e) => (e.organizerId ? lookup.teacherName(e.organizerId) : '—'), [lookup])
 
-  const currentRows = tab === 'events' ? events : defenses
-  const headers = tab === 'events'
-    ? ['Date', 'Horaire', 'Titre', 'Catégorie', 'Lieu', 'Organisateur', 'Participants']
-    : ['Date', 'Horaire', 'Soutenance', 'Niveau', 'Étudiant', 'Encadrant', 'Salle', 'Jury']
-  const rows = tab === 'events'
-    ? events.map((e) => [format(parseISO(e.eventDate), 'dd/MM/yyyy', { locale: fr }), `${e.startTime}–${e.endTime}`, e.title, e.category, e.location ?? lookup.room(e.roomId)?.name ?? '', lookup.teacherName(e.organizerId), (e.participants ?? []).join(', ')])
-    : defenses.map((d) => {
-      const student = lookup.student(d.studentId)
-      return [format(parseISO(d.defenseDate), 'dd/MM/yyyy', { locale: fr }), `${d.startTime}–${d.endTime}`, d.title, `${d.levelCode} ${d.specialtyCode}`, student ? `${student.firstName} ${student.lastName}` : '—', lookup.teacherName(d.supervisorId), lookup.room(d.roomId)?.name ?? '', (d.jury ?? []).join(', ')]
-    })
+  const eventFilters = useMemo(() => [
+    { key: 'category', label: 'Catégorie', allLabel: 'Toutes', get: (e) => e.category, order: EVENT_CATEGORIES },
+    { key: 'place', label: 'Lieu', get: placeOf },
+    momentFilter,
+  ], [placeOf])
+  const defenseFilters = useMemo(() => [
+    { key: 'levelCode', label: 'Niveau', get: (d) => d.levelCode },
+    { key: 'specialtyCode', label: 'Filière', allLabel: 'Toutes', get: (d) => d.specialtyCode },
+    { key: 'supervisorId', label: 'Encadrant', get: (d) => d.supervisorId, optionLabel: lookup.teacherName },
+    momentFilter,
+  ], [lookup])
+  const eventText = useMemo(() => (e) => `${e.title} ${e.description ?? ''} ${placeOf(e)} ${e.category} ${organizerOf(e)} ${(e.participants ?? []).join(' ')}`, [placeOf, organizerOf])
+  const defenseText = useMemo(() => (d) => `${d.title} ${studentOf(d)} ${lookup.teacherName(d.supervisorId)} ${lookup.room(d.roomId)?.name ?? ''} ${(d.jury ?? []).join(' ')}`, [studentOf, lookup])
 
+  const shared = {
+    title: 'Événements & Soutenances', subtitle: 'Soutenances, conférences, séminaires et activités académiques.', defaultSort: { key: 'date' }, startOpen,
+    toolbar: (
+      <Segmented
+        label="Type de calendrier" value={tab} onChange={changeTab} className="w-full sm:w-fit"
+        options={[{ value: 'evenements', label: 'Événements', icon: CalendarDays, count: events.length }, { value: 'soutenances', label: 'Soutenances', icon: Presentation, count: defenses.length }]}
+      />
+    ),
+  }
+
+  if (tab === 'soutenances') {
+    return (
+      <CatalogPage
+        key="soutenances" storageKey="soutenances" {...shared} noun={['soutenance', 'soutenances']} emptyIcon={Presentation}
+        items={defenses} searchText={defenseText} searchPlaceholder="Projet, étudiant, encadrant…" filters={defenseFilters}
+        columns={[
+          dateColumn((d) => d.defenseDate),
+          { key: 'title', header: 'Soutenance', sort: (d) => d.title, opens: true, render: (d) => <>{d.title}<span className="block font-normal text-muted">{studentOf(d)}</span></> },
+          { key: 'level', header: 'Niveau', sort: (d) => `${d.levelCode} ${d.specialtyCode}`, render: (d) => `${d.levelCode} · ${d.specialtyCode}`, nowrap: true },
+          { key: 'supervisor', header: 'Encadrant', sort: (d) => lookup.teacherName(d.supervisorId), render: (d) => lookup.teacherName(d.supervisorId) },
+          { key: 'room', header: 'Salle', sort: (d) => lookup.room(d.roomId)?.name, render: (d) => lookup.room(d.roomId)?.name ?? '—' },
+          { key: 'jury', header: 'Jury', render: (d) => (d.jury ?? []).join(', ') || '—' },
+        ]}
+        card={(d) => ({ title: d.title, lines: [dateLine(d.defenseDate, d), [lookup.room(d.roomId)?.name, studentOf(d)].filter(Boolean).join(' · ')], badges: <><Badge tone="primary">{d.levelCode} · {d.specialtyCode}</Badge>{d.moment === 'Passé' && <Badge>Passée</Badge>}</> })}
+        detailRows={(d) => [
+          ['Date', formatDate(d.defenseDate, 'EEEE d MMMM yyyy')], ['Horaire', hours(d)], ['Étudiant', studentOf(d)], ['Niveau', `${d.levelCode} · ${d.specialtyCode}`],
+          ['Encadrant', lookup.teacherName(d.supervisorId)], ['Salle', lookup.room(d.roomId)?.name], ['Jury', (d.jury ?? []).join(', ')], ['Note', d.grade],
+        ]}
+        exportConfig={{
+          title: 'Planning des soutenances', file: 'soutenances', sheet: 'Soutenances', headers: ['Date', 'Horaire', 'Soutenance', 'Niveau', 'Étudiant', 'Encadrant', 'Salle', 'Jury'],
+          row: (d) => [formatDate(d.defenseDate), hours(d), d.title, `${d.levelCode} ${d.specialtyCode}`, studentOf(d), lookup.teacherName(d.supervisorId), lookup.room(d.roomId)?.name ?? '—', (d.jury ?? []).join(', ')],
+        }}
+        extraExports={[calendarExport((d) => ({ id: d.id, title: d.title, date: d.defenseDate, startTime: d.startTime, endTime: d.endTime, location: lookup.room(d.roomId)?.name }), 'soutenances.ics')]}
+        addLabel="Nouvelle soutenance" Form={DefenseForm} formProps={(defense) => ({ defense })}
+        deleteTitle="Supprimer cette soutenance ?" deleteText="sera définitivement supprimée." onDelete={(d) => deleteEvent(d.id, d.title, true)}
+      />
+    )
+  }
+
+  const badge = (e) => <Badge tone={CATEGORY_TONE[e.category] ?? 'warning'}>{e.category}</Badge>
   return (
-    <>
-      <PageHeader
-        title="Événements & Soutenances"
-        subtitle="Calendrier des soutenances, présentations, conférences et activités académiques"
-        search={search}
-        onSearch={setSearch}
-        actions={[
-          <Button key="pdf" variant="outline" onClick={() => exportToPDF(tab === 'events' ? 'Événements académiques' : 'Planning des soutenances', headers, rows, 'evenements.pdf')}><FileText size={13} /> PDF</Button>,
-          <Button key="xls" variant="outline" onClick={() => exportToExcel(headers, rows, tab === 'events' ? 'evenements.xlsx' : 'soutenances.xlsx', tab === 'events' ? 'Événements' : 'Soutenances')}><FileSpreadsheet size={13} /> Excel</Button>,
-          <Button key="ics" variant="export" onClick={() => { exportToICS(currentRows.map((e) => ({ id: e.id, title: e.title, date: e.eventDate ?? e.defenseDate, startTime: e.startTime, endTime: e.endTime, location: e.location ?? lookup.room(e.roomId)?.name, description: e.description })), 'evenements.ics'); toast.success('Calendrier ICS téléchargé.') }}><Download size={13} /> Calendrier</Button>,
-          canManage && <Button key="add" onClick={() => { setEditing(null); if (tab === 'events') setEventFormOpen(true); else setDefenseFormOpen(true) }}><Plus size={14} /> {tab === 'events' ? 'Nouvel événement' : 'Nouvelle soutenance'}</Button>,
-        ].filter(Boolean)}
-      />
-
-      <div className="space-y-4 p-4 sm:p-5">
-        <div className="surface flex flex-wrap items-center justify-between gap-3 px-3.5 py-2.5">
-          <div className="flex gap-1 rounded-lg bg-canvas p-1">
-            <button type="button" onClick={() => setTab('events')} className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[11px] font-bold ${tab === 'events' ? 'bg-white text-primary shadow-sm' : 'text-muted hover:text-ink'}`}>
-              <CalendarDays size={13} /> Événements <Badge tone="grey">{events.length}</Badge>
-            </button>
-            <button type="button" onClick={() => setTab('defenses')} className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[11px] font-bold ${tab === 'defenses' ? 'bg-white text-primary shadow-sm' : 'text-muted hover:text-ink'}`}>
-              <Presentation size={13} /> Soutenances <Badge tone="grey">{defenses.length}</Badge>
-            </button>
-          </div>
-          {tab === 'events' && (
-            <label className="flex items-center gap-2 text-[10px] font-bold text-[#59657a]">
-              Catégorie
-              <select className="input h-8 w-40" value={category} onChange={(e) => setCategory(e.target.value)}>
-                <option value="">Toutes</option>
-                {EVENT_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
-              </select>
-            </label>
-          )}
-        </div>
-
-        <section className="surface p-4">
-          <h2 className="mb-3 text-[13px] font-extrabold text-navy">{tab === 'events' ? 'Agenda des événements' : 'Planning des soutenances'}</h2>
-          <div className="table-scroll overflow-x-auto">
-            <table className="w-full min-w-[820px] text-left">
-              <thead><tr>{headers.map((h) => <th key={h} className="th-cell">{h}</th>)}{canManage && <th className="th-cell text-right">Actions</th>}</tr></thead>
-              <tbody>
-                {tab === 'events' ? events.map((e) => (
-                  <tr key={e.id} className="border-b border-line last:border-0 hover:bg-canvas/70">
-                    <td className="px-3 py-2.5 text-[10px] font-bold text-navy">{format(parseISO(e.eventDate), 'dd/MM/yyyy', { locale: fr })}</td>
-                    <td className="px-3 py-2.5 text-[10px] text-[#59657a]">{e.startTime}–{e.endTime}</td>
-                    <td className="px-3 py-2.5">
-                      <p className="text-[10px] font-extrabold text-navy">{e.title}</p>
-                      {e.description && <p className="max-w-xs truncate text-[9px] text-muted">{e.description}</p>}
-                    </td>
-                    <td className="px-3 py-2.5"><Badge tone={e.category === 'Soutenance' ? 'purple' : 'green'}>{e.category}</Badge></td>
-                    <td className="px-3 py-2.5 text-[10px] text-[#59657a]">{e.location ?? '—'}</td>
-                    <td className="px-3 py-2.5 text-[10px] text-[#59657a]">{lookup.teacherName(e.organizerId)}</td>
-                    <td className="max-w-[180px] truncate px-3 py-2.5 text-[10px] text-muted">{(e.participants ?? []).join(', ') || '—'}</td>
-                    {canManage && <td className="px-3 py-2.5 text-right">
-                      <Button variant="light" className="px-2 py-1" onClick={() => { setEditing(e); setEventFormOpen(true) }}>Modifier</Button>
-                      <Button variant="outline" className="ml-1.5 px-2 py-1 text-busy-accent" onClick={() => setDeleteTarget({ id: e.id, label: e.title, isDefense: false })}>Supprimer</Button>
-                    </td>}
-                  </tr>
-                )) : defenses.map((d) => {
-                  const student = lookup.student(d.studentId)
-                  return (
-                    <tr key={d.id} className="border-b border-line last:border-0 hover:bg-canvas/70">
-                      <td className="px-3 py-2.5 text-[10px] font-bold text-navy">{format(parseISO(d.defenseDate), 'dd/MM/yyyy', { locale: fr })}</td>
-                      <td className="px-3 py-2.5 text-[10px] text-[#59657a]">{d.startTime}–{d.endTime}</td>
-                      <td className="px-3 py-2.5 text-[10px] font-extrabold text-navy">{d.title}</td>
-                      <td className="px-3 py-2.5 text-[10px] text-[#59657a]">{d.levelCode} {d.specialtyCode}</td>
-                      <td className="px-3 py-2.5 text-[10px] text-[#59657a]">{student ? `${student.firstName} ${student.lastName}` : '—'}</td>
-                      <td className="px-3 py-2.5 text-[10px] text-[#59657a]">{lookup.teacherName(d.supervisorId)}</td>
-                      <td className="px-3 py-2.5 text-[10px] text-[#59657a]">{lookup.room(d.roomId)?.name ?? '—'}</td>
-                      <td className="max-w-[180px] truncate px-3 py-2.5 text-[10px] text-muted">{(d.jury ?? []).join(', ') || '—'}</td>
-                      {canManage && <td className="px-3 py-2.5 text-right">
-                        <Button variant="light" className="px-2 py-1" onClick={() => { setEditing(d); setDefenseFormOpen(true) }}>Modifier</Button>
-                        <Button variant="outline" className="ml-1.5 px-2 py-1 text-busy-accent" onClick={() => setDeleteTarget({ id: d.id, label: d.title, isDefense: true })}>Supprimer</Button>
-                      </td>}
-                    </tr>
-                  )
-                })}
-                {currentRows.length === 0 && <tr><td colSpan={headers.length + (canManage ? 1 : 0)} className="py-8 text-center text-[11px] text-muted">Aucune donnée pour cette vue.</td></tr>}
-              </tbody>
-            </table>
-          </div>
-        </section>
-      </div>
-
-      <EventForm open={eventFormOpen} onClose={() => setEventFormOpen(false)} event={tab === 'events' ? editing : null} />
-      <DefenseForm open={defenseFormOpen} onClose={() => setDefenseFormOpen(false)} defense={tab === 'defenses' ? editing : null} />
-      <ConfirmDialog
-        open={Boolean(deleteTarget)}
-        title="Supprimer cet élément ?"
-        message={`« ${deleteTarget?.label ?? ''} » sera définitivement supprimé.`}
-        onConfirm={async () => { await deleteEvent(deleteTarget.id, deleteTarget.label, deleteTarget.isDefense); setDeleteTarget(null) }}
-        onClose={() => setDeleteTarget(null)}
-      />
-    </>
+    <CatalogPage
+      key="evenements" storageKey="evenements" {...shared} noun={['événement', 'événements']} emptyIcon={CalendarDays}
+      items={events} searchText={eventText} searchPlaceholder="Titre, lieu, organisateur…" filters={eventFilters}
+      columns={[
+        dateColumn((e) => e.eventDate),
+        { key: 'title', header: 'Titre', sort: (e) => e.title, opens: true, render: (e) => <>{e.title}{e.description && <span className="block font-normal text-muted">{e.description}</span>}</> },
+        { key: 'category', header: 'Catégorie', sort: (e) => e.category, render: badge },
+        { key: 'place', header: 'Lieu', sort: placeOf, render: placeOf },
+        { key: 'organizer', header: 'Organisateur', sort: organizerOf, render: organizerOf },
+      ]}
+      card={(e) => ({ title: e.title, lines: [dateLine(e.eventDate, e), placeOf(e)], badges: <>{badge(e)}{e.moment === 'Passé' && <Badge>Passé</Badge>}</> })}
+      detailRows={(e) => [
+        ['Date', formatDate(e.eventDate, 'EEEE d MMMM yyyy')], ['Horaire', hours(e)], ['Catégorie', e.category], ['Lieu', placeOf(e)], ['Organisateur', organizerOf(e)],
+        ['Participants', (e.participants ?? []).join(', ')], ['Description', e.description],
+      ]}
+      exportConfig={{
+        title: 'Événements académiques', file: 'evenements', sheet: 'Événements', headers: ['Date', 'Horaire', 'Titre', 'Catégorie', 'Lieu', 'Organisateur', 'Participants'],
+        row: (e) => [formatDate(e.eventDate), hours(e), e.title, e.category, placeOf(e), organizerOf(e), (e.participants ?? []).join(', ')],
+      }}
+      extraExports={[calendarExport((e) => ({ id: e.id, title: e.title, date: e.eventDate, startTime: e.startTime, endTime: e.endTime, location: placeOf(e), description: e.description }), 'evenements.ics')]}
+      addLabel="Nouvel événement" Form={EventForm} formProps={(event) => ({ event })}
+      deleteTitle="Supprimer cet événement ?" deleteText="sera définitivement supprimé." onDelete={(e) => deleteEvent(e.id, e.title, false)}
+    />
   )
 }

@@ -10,7 +10,7 @@ export default [
     languageOptions: {
       ecmaVersion: 2022,
       sourceType: 'module',
-      globals: { window: 'readonly', document: 'readonly', localStorage: 'readonly', crypto: 'readonly', URL: 'readonly', Blob: 'readonly', console: 'readonly', navigator: 'readonly' },
+      globals: { window: 'readonly', document: 'readonly', localStorage: 'readonly', crypto: 'readonly', URL: 'readonly', Blob: 'readonly', console: 'readonly', navigator: 'readonly', sessionStorage: 'readonly', setTimeout: 'readonly', clearTimeout: 'readonly', setInterval: 'readonly', clearInterval: 'readonly', URLSearchParams: 'readonly' },
       parserOptions: { ecmaFeatures: { jsx: true } },
     },
     settings: { react: { version: 'detect' } },

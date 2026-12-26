@@ -1,9 +1,9 @@
-import jsPDF from 'jspdf'
-import autoTable from 'jspdf-autotable'
-import * as XLSX from 'xlsx'
 import { DAYS, PERIODS } from '../constants/academic'
 import { getTeacherName } from '../services/teacherService'
 import { getRoomName } from '../services/classroomService'
+import { addMinutes } from './timetable'
+
+// Les bibliothèques d’export (lourdes) ne sont téléchargées qu’au premier export.
 
 function downloadBlob(blob, filename) {
   const url = URL.createObjectURL(blob)
@@ -46,7 +46,8 @@ export function exportGoogleSitesCsv(entries, dataset, filename = 'grille-enseig
   downloadBlob(new Blob([toCsv(rows)], { type: 'text/csv;charset=utf-8;' }), filename)
 }
 
-export function exportToExcel(headers, rows, filename = 'supnum-chrono.xlsx', sheetName = 'Données') {
+export async function exportToExcel(headers, rows, filename = 'supnum-chrono.xlsx', sheetName = 'Données') {
+  const XLSX = await import('xlsx')
   const sheet = XLSX.utils.aoa_to_sheet([headers, ...rows])
   sheet['!cols'] = headers.map((h) => ({ wch: Math.max(14, h.length + 4) }))
   const book = XLSX.utils.book_new()
@@ -54,7 +55,8 @@ export function exportToExcel(headers, rows, filename = 'supnum-chrono.xlsx', sh
   XLSX.writeFile(book, filename)
 }
 
-export function exportToPDF(title, headers, rows, filename = 'supnum-chrono.pdf', orientation = 'landscape') {
+export async function exportToPDF(title, headers, rows, filename = 'supnum-chrono.pdf', orientation = 'landscape') {
+  const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')])
   const doc = new jsPDF({ orientation, unit: 'pt', format: 'a4' })
   doc.setFont('helvetica', 'bold')
   doc.setFontSize(14)
@@ -76,13 +78,13 @@ export function exportToPDF(title, headers, rows, filename = 'supnum-chrono.pdf'
   doc.save(filename)
 }
 
-export function exportWeeklyGrid(entries, dataset, title, filename) {
+export async function exportWeeklyGrid(entries, dataset, title, filename) {
   const headers = ['Créneau', ...DAYS.map((d) => d.label)]
   const rows = PERIODS.map((p) => [
     `${p.code}\n${p.label}`,
     ...DAYS.map((d) => {
       const cell = entries.filter((e) => Number(e.day) === d.id && Number(e.period) === p.id)
-      if (!cell.length) return 'Libre'
+      if (!cell.length) return ''
       return cell.map((e) => {
         const course = dataset.courses.find((c) => c.id === e.courseId)
         const group = dataset.groups.find((g) => g.id === e.groupId)
@@ -90,11 +92,11 @@ export function exportWeeklyGrid(entries, dataset, title, filename) {
       }).join('\n')
     }),
   ])
-  exportToPDF(title, headers, rows, filename)
+  await exportToPDF(title, headers, rows, filename)
 }
 
-export function exportExcelSchedule(entries, dataset, filename = 'emploi-du-temps.xlsx') {
-  exportToExcel(
+export async function exportExcelSchedule(entries, dataset, filename = 'emploi-du-temps.xlsx') {
+  await exportToExcel(
     ['Enseignant', 'Jour', 'Créneau', 'Horaire', 'Groupe', 'Matière', 'Salle', 'Type'],
     scheduleRows(entries, dataset),
     filename,
@@ -102,13 +104,20 @@ export function exportExcelSchedule(entries, dataset, filename = 'emploi-du-temp
   )
 }
 
+export const examToCalendar = (exam, lookup) => {
+  const start = PERIODS[exam.period]?.start
+  return { id: exam.id, title: exam.title, date: exam.examDate, startTime: start, endTime: addMinutes(start, exam.duration), location: lookup.room(exam.roomId)?.name }
+}
+
 export function exportToICS(events, filename = 'supnum-chrono.ics') {
   const escape = (v) => String(v ?? '').replace(/([,;\\])/g, '\\$1').replace(/\n/g, '\\n')
-  const toIcsDate = (date, time = '08:30') => `${String(date).replace(/-/g, '')}T${String(time).replace(':', '')}00`
+  const stamp = `${new Date().toISOString().replace(/[-:]/g, '').slice(0, 15)}Z`
+  const toIcsDate = (date, time = '08:30') => `${String(date).replace(/-/g, '')}T${String(time).replace(/:/g, '').slice(0, 4)}00`
   const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//SupNum//SupNum Chrono//FR']
   events.forEach((ev) => {
     lines.push('BEGIN:VEVENT')
     lines.push(`UID:${ev.id}@supnum.mr`)
+    lines.push(`DTSTAMP:${stamp}`)
     lines.push(`SUMMARY:${escape(ev.title)}`)
     if (ev.description) lines.push(`DESCRIPTION:${escape(ev.description)}`)
     if (ev.location) lines.push(`LOCATION:${escape(ev.location)}`)

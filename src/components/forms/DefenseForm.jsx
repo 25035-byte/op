@@ -1,96 +1,80 @@
-import React, { useEffect, useMemo } from 'react'
+import { useMemo } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { AlertTriangle } from 'lucide-react'
 import { defenseSchema } from '../../utils/validators'
+import { detectDatedOverlaps } from '../../utils/conflictDetection'
+import { formatTime, toISODate } from '../../utils/dates'
 import { checkDefenseConflicts } from '../../services/eventService'
+import { buildConflictContext } from '../../services/teacherService'
 import { useData } from '../../context/DataContext'
-import Modal from '../ui/Modal'
-import Button from '../ui/Button'
-import Field from '../ui/Field'
+import { useLookup } from '../../hooks/useLookup'
+import Field, { Select } from '../ui/Field'
+import FormDialog, { Checks, FormSection, formHost } from './FormDialog'
+import { levelOptions, roomOptions, specialtyOptions, teacherOptions } from './options'
 
-const today = () => new Date().toISOString().slice(0, 10)
-const defaults = { title: '', studentId: '', levelCode: 'L3', specialtyCode: '', defenseDate: today(), startTime: '10:00', endTime: '11:00', roomId: '', supervisorId: '', jury: '' }
-
-export default function DefenseForm({ open, onClose, defense = null }) {
+function Body({ onClose, defense }) {
   const { data, saveDefense } = useData()
-  const { register, handleSubmit, reset, watch, formState: { errors, isSubmitting } } = useForm({
+  const lookup = useLookup()
+  const form = useForm({
     resolver: zodResolver(defenseSchema),
-    defaultValues: defaults,
+    mode: 'onTouched',
+    defaultValues: {
+      title: defense?.title ?? '', studentId: defense?.studentId ?? '', levelCode: defense?.levelCode ?? '', specialtyCode: defense?.specialtyCode ?? '',
+      defenseDate: defense?.defenseDate ?? toISODate(new Date()), startTime: formatTime(defense?.startTime ?? '10:00'), endTime: formatTime(defense?.endTime ?? '11:00'),
+      roomId: defense?.roomId ?? '', supervisorId: defense?.supervisorId ?? '', jury: (defense?.jury ?? []).join(', '),
+    },
   })
-
-  useEffect(() => {
-    if (!open) return
-    reset(defense ? {
-      title: defense.title ?? '',
-      studentId: defense.studentId ?? '',
-      levelCode: defense.levelCode ?? 'L3',
-      specialtyCode: defense.specialtyCode ?? '',
-      defenseDate: defense.defenseDate ?? today(),
-      startTime: defense.startTime ?? '10:00',
-      endTime: defense.endTime ?? '11:00',
-      roomId: defense.roomId ?? '',
-      supervisorId: defense.supervisorId ?? '',
-      jury: (defense.jury ?? []).join(', '),
-    } : defaults)
-  }, [open, defense, reset])
-
+  const { register, watch, setValue, formState: { errors } } = form
   const values = watch()
-  const conflicts = useMemo(() => {
-    if (!open || !data || !values.defenseDate) return []
-    return checkDefenseConflicts({ ...values, id: defense?.id }, data)
-  }, [open, data, values, defense?.id])
 
-  const onSubmit = async (form) => {
-    const result = await saveDefense({
-      ...form,
-      id: defense?.id,
-      jury: form.jury ? form.jury.split(',').map((s) => s.trim()).filter(Boolean) : [],
-    }, form.title)
+  const { conflicts, warnings } = useMemo(() => {
+    if (!values.defenseDate) return { conflicts: [], warnings: [] }
+    const blocking = checkDefenseConflicts({ ...values, id: defense?.id }, data)
+    return {
+      conflicts: blocking,
+      warnings: blocking.length ? [] : detectDatedOverlaps({
+        kind: 'defense', id: defense?.id, date: values.defenseDate, startTime: values.startTime, endTime: values.endTime, roomId: values.roomId, teacherIds: [values.supervisorId],
+      }, data, buildConflictContext(data)),
+    }
+  }, [data, values, defense?.id])
+
+  const onSubmit = async (fields) => {
+    const jury = (fields.jury ?? '').split(',').map((s) => s.trim()).filter(Boolean)
+    const result = await saveDefense({ ...fields, id: defense?.id, jury }, fields.title)
     if (result?.ok) onClose()
   }
 
   return (
-    <Modal open={open} onClose={onClose} title={defense ? 'Modifier la soutenance' : 'Planifier une soutenance'} width="max-w-2xl">
-      <form onSubmit={handleSubmit(onSubmit)} className="space-y-3">
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <Field label="Titre du projet / mémoire" error={errors.title} className="sm:col-span-2"><input className="input" {...register('title')} /></Field>
-          <Field label="Étudiant">
-            <select className="input" {...register('studentId')}>
-              <option value="">Non précisé</option>
-              {(data?.students ?? []).map((s) => <option key={s.id} value={s.id}>{s.firstName} {s.lastName} ({s.studentNumber})</option>)}
-            </select>
-          </Field>
-          <Field label="Encadrant" error={errors.supervisorId}>
-            <select className="input" {...register('supervisorId')}>
-              <option value="">Sélectionner</option>
-              {(data?.teachers ?? []).map((t) => <option key={t.id} value={t.id}>{t.firstName} {t.lastName}</option>)}
-            </select>
-          </Field>
-          <Field label="Niveau"><select className="input" {...register('levelCode')}>{(data?.levels ?? []).map((l) => <option key={l.id} value={l.code}>{l.code}</option>)}</select></Field>
-          <Field label="Filière" error={errors.specialtyCode}><select className="input" {...register('specialtyCode')}><option value="">Sélectionner</option>{(data?.specialties ?? []).map((s) => <option key={s.id} value={s.code}>{s.code}</option>)}</select></Field>
-          <Field label="Date" error={errors.defenseDate}><input className="input" type="date" {...register('defenseDate')} /></Field>
-          <Field label="Salle" error={errors.roomId}>
-            <select className="input" {...register('roomId')}>
-              <option value="">Sélectionner</option>
-              {(data?.rooms ?? []).map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
-            </select>
-          </Field>
-          <Field label="Heure de début" error={errors.startTime}><input className="input" type="time" {...register('startTime')} /></Field>
-          <Field label="Heure de fin" error={errors.endTime}><input className="input" type="time" {...register('endTime')} /></Field>
-          <Field label="Jury (séparé par des virgules)" className="sm:col-span-2"><input className="input" {...register('jury')} /></Field>
-        </div>
-        {conflicts.length > 0 && (
-          <div className="rounded-lg border border-busy-accent/25 bg-busy-bg p-3 text-[10px] text-[#8e2a41]">
-            <div className="flex items-center gap-1.5 font-extrabold"><AlertTriangle size={14} /> Conflit de réservation</div>
-            <ul className="mt-1.5 list-disc pl-5">{conflicts.map((c, i) => <li key={i}>{c.message}</li>)}</ul>
-          </div>
-        )}
-        <div className="flex justify-end gap-2 pt-2">
-          <Button type="button" variant="light" onClick={onClose}>Annuler</Button>
-          <Button type="submit" disabled={isSubmitting || conflicts.length > 0}>Enregistrer</Button>
-        </div>
-      </form>
-    </Modal>
+    <FormDialog form={form} onSubmit={onSubmit} onClose={onClose} blocked={conflicts.length > 0} title={defense ? 'Modifier la soutenance' : 'Nouvelle soutenance'}>
+      <FormSection title="Projet">
+        <Field label="Titre du projet ou mémoire" required error={errors.title} className="sm:col-span-2"><input className="input" {...register('title')} /></Field>
+        <Field label="Étudiant" className="sm:col-span-2">
+          <Select
+            placeholder="Non précisé" options={data.students.map((s) => ({ value: s.id, label: `${s.firstName} ${s.lastName} (${s.studentNumber})` }))}
+            {...register('studentId', { onChange: (e) => {
+              const student = lookup.student(e.target.value)
+              if (!student) return
+              if (student.levelCode) setValue('levelCode', student.levelCode, { shouldDirty: true, shouldValidate: true })
+              if (student.specialtyCode) setValue('specialtyCode', student.specialtyCode, { shouldDirty: true, shouldValidate: true })
+            } })}
+          />
+        </Field>
+        <Field label="Niveau" required error={errors.levelCode}><Select placeholder="Choisir un niveau" options={levelOptions(data)} {...register('levelCode')} /></Field>
+        <Field label="Filière" required error={errors.specialtyCode}><Select placeholder="Choisir une filière" options={specialtyOptions(data)} {...register('specialtyCode')} /></Field>
+      </FormSection>
+      <FormSection title="Date et lieu">
+        <Field label="Date" required error={errors.defenseDate}><input className="input" type="date" {...register('defenseDate')} /></Field>
+        <Field label="Salle" required error={errors.roomId}><Select placeholder="Choisir une salle" options={roomOptions(data)} {...register('roomId')} /></Field>
+        <Field label="Heure de début" required error={errors.startTime}><input className="input" type="time" {...register('startTime', { deps: ['endTime'] })} /></Field>
+        <Field label="Heure de fin" required error={errors.endTime}><input className="input" type="time" {...register('endTime')} /></Field>
+      </FormSection>
+      <FormSection title="Encadrement et jury">
+        <Field label="Encadrant" required error={errors.supervisorId}><Select placeholder="Choisir un encadrant" options={teacherOptions(data)} {...register('supervisorId')} /></Field>
+        <Field label="Jury" hint="Séparez les noms par des virgules."><input className="input" {...register('jury')} /></Field>
+      </FormSection>
+      <Checks conflicts={conflicts} warnings={warnings} />
+    </FormDialog>
   )
 }
+
+export default formHost(Body)

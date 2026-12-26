@@ -8,6 +8,7 @@ import { persistEvent, persistDefense, removeEvent, removeDefense } from '../ser
 import { saveCatalogEntity, removeCatalogEntity } from '../services/catalogService'
 import { useAuth } from './AuthContext'
 import { formatConflictMessage } from '../utils/conflictDetection'
+import { toFrenchError } from '../utils/errors'
 
 const DataContext = createContext(null)
 
@@ -27,10 +28,26 @@ export function DataProvider({ children }) {
     let active = true
     fetchDataset()
       .then((dataset) => { if (active) setData(dataset) })
-      .catch((err) => { if (active) setError(err.message) })
+      .catch((err) => { if (active) setError(toFrenchError(err)) })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
   }, [])
+
+  const retry = useCallback(async () => {
+    setLoading(true)
+    setError(null)
+    try {
+      await reload()
+    } catch (err) {
+      setError(toFrenchError(err))
+    } finally {
+      setLoading(false)
+    }
+  }, [reload])
+
+  // En local, on relit le stockage pour tenir compte des autres onglets ouverts ;
+  // avec Supabase, les déclencheurs SQL revérifient les conflits côté serveur.
+  const currentData = useCallback(async () => (isSupabaseConfigured && data ? data : fetchDataset()), [data])
 
   const actor = user?.fullName ?? 'Scolarité SupNum'
 
@@ -68,15 +85,16 @@ export function DataProvider({ children }) {
       toast.success(success)
       return result
     } catch (err) {
-      toast.error('Erreur d’enregistrement', { description: err.message })
-      return { ok: false, conflicts: [{ title: err.message, message: err.message }] }
+      const message = toFrenchError(err)
+      toast.error('L’enregistrement a échoué', { description: message })
+      return { ok: false, conflicts: [{ title: message, message }] }
     }
   }, [logActivity, reload, reportConflicts])
 
   const saveEntry = useCallback((candidate, label) =>
     runMutation(
       async () => {
-        const current = data ?? await fetchDataset()
+        const current = await currentData()
         return persistScheduleEntry(candidate, current)
       },
       {
@@ -84,7 +102,7 @@ export function DataProvider({ children }) {
         entityType: 'Seance',
         entityLabel: label ?? 'Séance',
       },
-    ), [data, runMutation])
+    ), [currentData, runMutation])
 
   const deleteEntry = useCallback((id, label) =>
     runMutation(
@@ -95,11 +113,11 @@ export function DataProvider({ children }) {
   const saveExam = useCallback((candidate, label) =>
     runMutation(
       async () => {
-        const current = data ?? await fetchDataset()
+        const current = await currentData()
         return persistExamination(candidate, current)
       },
       { success: candidate.id ? 'Examen mis à jour.' : 'Examen planifié.', entityType: 'Examen', entityLabel: label ?? 'Examen' },
-    ), [data, runMutation])
+    ), [currentData, runMutation])
 
   const deleteExam = useCallback((id, label) =>
     runMutation(
@@ -110,20 +128,20 @@ export function DataProvider({ children }) {
   const saveEvent = useCallback((candidate, label) =>
     runMutation(
       async () => {
-        const current = data ?? await fetchDataset()
+        const current = await currentData()
         return persistEvent(candidate, current)
       },
       { success: candidate.id ? 'Événement mis à jour.' : 'Événement créé.', entityType: 'Événement', entityLabel: label ?? 'Événement' },
-    ), [data, runMutation])
+    ), [currentData, runMutation])
 
   const saveDefense = useCallback((candidate, label) =>
     runMutation(
       async () => {
-        const current = data ?? await fetchDataset()
+        const current = await currentData()
         return persistDefense(candidate, current)
       },
       { success: candidate.id ? 'Soutenance mise à jour.' : 'Soutenance planifiée.', entityType: 'Soutenance', entityLabel: label ?? 'Soutenance' },
-    ), [data, runMutation])
+    ), [currentData, runMutation])
 
   const deleteEvent = useCallback((id, label, isDefense = false) =>
     runMutation(
@@ -157,7 +175,7 @@ export function DataProvider({ children }) {
 
   return (
     <DataContext.Provider value={{
-      data, loading, error, reload, mode: isSupabaseConfigured ? 'supabase' : 'local',
+      data, loading, error, reload, retry, mode: isSupabaseConfigured ? 'supabase' : 'local',
       saveEntry, deleteEntry, saveExam, deleteExam, saveEvent, saveDefense, deleteEvent,
       saveEntity, deleteEntity, resetDemo,
     }}>

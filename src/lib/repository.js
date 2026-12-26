@@ -52,7 +52,8 @@ export async function fetchDataset() {
 }
 
 export async function insertRecord(collection, payload) {
-  const record = { id: payload.id ?? crypto.randomUUID(), ...payload }
+  // L’identifiant est ajouté en dernier : un `id: undefined` du formulaire ne doit pas l’écraser.
+  const record = { ...payload, id: payload.id ?? crypto.randomUUID() }
   if (!isSupabaseConfigured) {
     const data = loadLocalData()
     data[collection] = [...(data[collection] ?? []), record]

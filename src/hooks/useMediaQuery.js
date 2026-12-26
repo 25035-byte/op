@@ -1,0 +1,14 @@
+import { useSyncExternalStore } from 'react'
+
+export function useMediaQuery(query) {
+  return useSyncExternalStore(
+    (notify) => {
+      const mql = window.matchMedia(query)
+      mql.addEventListener('change', notify)
+      return () => mql.removeEventListener('change', notify)
+    },
+    () => window.matchMedia(query).matches,
+  )
+}
+
+export const useIsDesktop = () => useMediaQuery('(min-width: 1024px)')

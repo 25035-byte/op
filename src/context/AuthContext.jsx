@@ -14,6 +14,7 @@ export function AuthProvider({ children }) {
     let active = true
     restoreSession(localUsers)
       .then((session) => { if (active) setUser(session) })
+      .catch(() => { if (active) setUser(null) })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
   }, [localUsers])

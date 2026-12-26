@@ -2,11 +2,24 @@
 <html lang="fr">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
+    <meta name="description" content="SupNum Chrono — gestion des emplois du temps, examens et événements de l’Institut Supérieur du Numérique." />
+    <meta name="theme-color" content="#FFFFFF" />
     <title>SupNum Chrono — Gestion Académique</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="icon" type="image/svg+xml" href="/logo.svg" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <script>
+      // Applique le thème avant le premier rendu pour éviter tout flash.
+      (function () {
+        var theme = null
+        try { theme = localStorage.getItem('supnum-chrono:theme') } catch (e) { /* stockage indisponible */ }
+        if (theme !== 'dark' && theme !== 'light') {
+          theme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+        }
+        document.documentElement.classList.toggle('dark', theme === 'dark')
+        document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#151B2B' : '#FFFFFF'
+      })()
+    </script>
   </head>
   <body>
     <div id="root"></div>
