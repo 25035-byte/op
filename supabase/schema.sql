@@ -25,6 +25,15 @@ create table if not exists specialties (
   name text not null
 );
 
+create table if not exists periods (
+  id int primary key,
+  code text not null unique,
+  label text not null,
+  start text not null,
+  "end" text not null,
+  "order" int not null default 0
+);
+
 create table if not exists profiles (
   id uuid primary key references auth.users(id) on delete cascade,
   full_name text not null,
@@ -316,6 +325,7 @@ create trigger trg_defense_conflicts before insert or update on defenses
 for each row execute function public.enforce_defense_conflicts();
 
 alter table academic_levels enable row level security;
+alter table periods enable row level security;
 alter table specialties enable row level security;
 alter table profiles enable row level security;
 alter table teachers enable row level security;
@@ -334,7 +344,7 @@ do $$
 declare t text;
 begin
   foreach t in array array[
-    'academic_levels','specialties','profiles','teachers','groups','students',
+    'academic_levels','periods','specialties','profiles','teachers','groups','students',
     'courses','classrooms','laboratories','schedule_entries','examinations',
     'events','defenses','activity_logs'
   ] loop
@@ -347,7 +357,7 @@ do $$
 declare t text;
 begin
   foreach t in array array[
-    'academic_levels','specialties','profiles','teachers','groups','students',
+    'academic_levels','periods','specialties','profiles','teachers','groups','students',
     'courses','classrooms','laboratories','schedule_entries','examinations',
     'events','defenses','activity_logs'
   ] loop
