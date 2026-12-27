@@ -21,9 +21,9 @@ export default function WeeklyGrid({
       <table className="w-full min-w-[760px] table-fixed border-separate border-spacing-0">
         <thead>
           <tr>
-            <th className="th-cell w-[92px] border-r border-line rounded-tl-xl">Créneau</th>
+            <th className="th-cell sticky left-0 top-0 z-20 w-[92px] border-r border-line rounded-tl-xl">Créneau</th>
             {DAYS.map((day) => (
-              <th key={day.id} className="th-cell border-r border-line last:border-r-0">
+              <th key={day.id} className="th-cell sticky top-0 z-10 border-r border-line last:border-r-0">
                 {day.label}
               </th>
             ))}
@@ -32,7 +32,7 @@ export default function WeeklyGrid({
         <tbody>
           {periods.map((period) => (
             <tr key={period.id}>
-              <td className="rounded-bl-xl border-r border-b border-line bg-[#fbfcfe] px-2.5 py-2 text-left align-middle">
+              <td className="sticky left-0 z-10 rounded-bl-xl border-r border-b border-line bg-subtle-card px-2.5 py-2 text-left align-middle">
                 <div className="slot-time">
                   <strong className="block text-[10px] font-extrabold text-[#354157]">{period.code}</strong>
                   <small className="block text-[9px] text-[#8a94a4]">{period.label}</small>

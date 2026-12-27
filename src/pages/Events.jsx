@@ -8,6 +8,7 @@ import { useAuth } from '../context/AuthContext'
 import { useLookup } from '../hooks/useLookup'
 import { canManageAcademicData } from '../services/authService'
 import { EVENT_CATEGORIES } from '../constants/academic'
+import { searchIncludes } from '../utils/searchUtils'
 import { exportToExcel, exportToICS, exportToPDF } from '../utils/exportUtils'
 import PageHeader from '../components/ui/PageHeader'
 import Button from '../components/ui/Button'
@@ -30,13 +31,13 @@ export default function Events() {
   const [editing, setEditing] = useState(null)
   const [deleteTarget, setDeleteTarget] = useState(null)
 
-  const term = search.trim().toLowerCase()
+  const term = search.trim()
   const events = useMemo(() => (data?.events ?? [])
     .filter((e) => !category || e.category === category)
-    .filter((e) => !term || `${e.title} ${e.description ?? ''} ${e.location ?? ''} ${e.category}`.toLowerCase().includes(term))
+    .filter((e) => !term || searchIncludes(`${e.title} ${e.description ?? ''} ${e.location ?? ''} ${e.category}`, term))
     .sort((a, b) => a.eventDate.localeCompare(b.eventDate)), [data?.events, category, term])
   const defenses = useMemo(() => (data?.defenses ?? [])
-    .filter((d) => !term || `${d.title} ${lookup.teacherName(d.supervisorId)} ${lookup.room(d.roomId)?.name ?? ''}`.toLowerCase().includes(term))
+    .filter((d) => !term || searchIncludes(`${d.title} ${lookup.teacherName(d.supervisorId)} ${lookup.room(d.roomId)?.name ?? ''}`, term))
     .sort((a, b) => a.defenseDate.localeCompare(b.defenseDate)), [data?.defenses, term, lookup])
 
   const currentRows = tab === 'events' ? events : defenses

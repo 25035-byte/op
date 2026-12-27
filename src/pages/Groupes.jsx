@@ -6,6 +6,7 @@ import { useAuth } from '../context/AuthContext'
 import { canManageAcademicData } from '../services/authService'
 import { exportToExcel, exportToPDF } from '../utils/exportUtils'
 import { FEATURED_SPECIALTIES } from '../constants/academic'
+import { searchIncludes } from '../utils/searchUtils'
 import PageHeader from '../components/ui/PageHeader'
 import Button from '../components/ui/Button'
 import Badge from '../components/ui/Badge'
@@ -25,11 +26,11 @@ export default function Groupes() {
   const [deleteTarget, setDeleteTarget] = useState(null)
 
   const groups = useMemo(() => {
-    const term = search.trim().toLowerCase()
+    const term = search.trim()
     return (data?.groups ?? []).filter((g) =>
       (!specialtyCode || g.specialtyCode === specialtyCode) &&
       (!levelCode || g.levelCode === levelCode) &&
-      (!term || `${g.code} ${g.name} ${g.specialtyCode ?? ''} ${g.levelCode ?? ''} ${g.semester ?? ''}`.toLowerCase().includes(term)),
+      (!term || searchIncludes(`${g.code} ${g.name} ${g.specialtyCode ?? ''} ${g.levelCode ?? ''} ${g.semester ?? ''}`, term)),
     )
   }, [data?.groups, search, specialtyCode, levelCode])
 

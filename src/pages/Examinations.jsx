@@ -9,6 +9,7 @@ import { useLookup } from '../hooks/useLookup'
 import { canManageAcademicData } from '../services/authService'
 import { FEATURED_SPECIALTIES } from '../constants/academic'
 import { usePeriods } from '../hooks/usePeriods'
+import { searchIncludes } from '../utils/searchUtils'
 import { exportToExcel, exportToICS, exportToPDF } from '../utils/exportUtils'
 import PageHeader from '../components/ui/PageHeader'
 import Button from '../components/ui/Button'
@@ -32,14 +33,14 @@ export default function Examinations() {
   const [deleteTarget, setDeleteTarget] = useState(null)
 
   const filtered = useMemo(() => {
-    const term = search.trim().toLowerCase()
+    const term = search.trim()
     return (data?.examinations ?? [])
       .filter((e) =>
         (!levelCode || e.levelCode === levelCode) &&
         (!specialtyCode || e.specialtyCode === specialtyCode) &&
         (!type || e.type === type),
       )
-      .filter((e) => !term || `${e.title} ${lookup.courseLabel(e.courseId)} ${lookup.group(e.groupId)?.name ?? ''} ${lookup.room(e.roomId)?.name ?? ''} ${lookup.teacherName(e.teacherId)}`.toLowerCase().includes(term))
+      .filter((e) => !term || searchIncludes(`${e.title} ${lookup.courseLabel(e.courseId)} ${lookup.group(e.groupId)?.name ?? ''} ${lookup.room(e.roomId)?.name ?? ''} ${lookup.teacherName(e.teacherId)}`, term))
       .sort((a, b) => `${a.examDate}-${a.period}`.localeCompare(`${b.examDate}-${b.period}`))
   }, [data?.examinations, levelCode, specialtyCode, type, search, lookup])
 

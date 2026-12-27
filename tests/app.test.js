@@ -10,6 +10,20 @@ import {
 import { createSeedData } from '../src/lib/seedData.js'
 import { loadLocalData } from '../src/lib/localStore.js'
 import { insertRecord, updateRecord, deleteRecord, fetchDataset } from '../src/lib/repository.js'
+import { normalizeSearch, searchIncludes } from '../src/utils/searchUtils.js'
+
+test('search is accent-insensitive for French text', () => {
+  assert.equal(normalizeSearch('Algèbre I'), 'algebre i')
+  assert.equal(searchIncludes('MAI110 – Algèbre I', 'Algebre'), true)
+  assert.equal(searchIncludes('Développement des Systèmes d’Information', 'developpement'), true)
+  assert.equal(searchIncludes('Algèbre', 'algebra'), false)
+})
+
+test('seed data includes editable time periods', () => {
+  const seed = createSeedData()
+  assert.equal(seed.periods.length, 5)
+  assert.deepEqual(seed.periods.map((p) => p.code), ['P1', 'P2', 'P3', 'P4', 'P5'])
+})
 
 test('seed data contains no schedule, exam or event conflicts', () => {
   const seed = createSeedData()

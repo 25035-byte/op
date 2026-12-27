@@ -22,14 +22,21 @@ function toCsv(rows) {
   ).join('\r\n')
 }
 
+function resolvePeriods(dataset) {
+  const source = dataset?.periods?.length ? dataset.periods : PERIODS
+  return [...source].sort((a, b) => Number(a.id) - Number(b.id))
+}
+
 export function scheduleRows(entries, dataset) {
+  const periods = resolvePeriods(dataset)
   return entries.map((e) => {
     const course = dataset.courses.find((c) => c.id === e.courseId)
+    const period = periods.find((p) => Number(p.id) === Number(e.period))
     return [
       getTeacherName(dataset.teachers, e.teacherId),
       DAYS.find((d) => d.id === Number(e.day))?.label ?? '',
-      PERIODS.find((p) => p.id === Number(e.period))?.code ?? '',
-      PERIODS.find((p) => p.id === Number(e.period))?.label ?? '',
+      period?.code ?? '',
+      period?.label ?? `${period?.start ?? ''}–${period?.end ?? ''}`,
       dataset.groups.find((g) => g.id === e.groupId)?.name ?? '',
       course ? `${course.code} – ${course.name}` : '',
       getRoomName(dataset.rooms, e.roomId),
@@ -78,10 +85,11 @@ export function exportToPDF(title, headers, rows, filename = 'supnum-chrono.pdf'
 
 export function exportWeeklyGrid(entries, dataset, title, filename) {
   const headers = ['Créneau', ...DAYS.map((d) => d.label)]
-  const rows = PERIODS.map((p) => [
+  const periods = resolvePeriods(dataset)
+  const rows = periods.map((p) => [
     `${p.code}\n${p.label}`,
     ...DAYS.map((d) => {
-      const cell = entries.filter((e) => Number(e.day) === d.id && Number(e.period) === p.id)
+      const cell = entries.filter((e) => Number(e.day) === d.id && Number(e.period) === Number(p.id))
       if (!cell.length) return 'Libre'
       return cell.map((e) => {
         const course = dataset.courses.find((c) => c.id === e.courseId)

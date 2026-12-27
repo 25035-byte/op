@@ -7,6 +7,7 @@ import { canManageAcademicData } from '../services/authService'
 import { getTeacherHours } from '../services/teacherService'
 import { exportToExcel, exportToPDF } from '../utils/exportUtils'
 import { FEATURED_SPECIALTIES } from '../constants/academic'
+import { searchIncludes } from '../utils/searchUtils'
 import PageHeader from '../components/ui/PageHeader'
 import Button from '../components/ui/Button'
 import Badge from '../components/ui/Badge'
@@ -25,10 +26,10 @@ export default function Enseignants() {
   const [deleteTarget, setDeleteTarget] = useState(null)
 
   const teachers = useMemo(() => {
-    const term = search.trim().toLowerCase()
+    const term = search.trim()
     return (data?.teachers ?? []).filter((t) =>
       (!specialtyCode || t.specialtyCode === specialtyCode) &&
-      (!term || `${t.firstName} ${t.lastName} ${t.email ?? ''} ${t.phone ?? ''} ${t.specialtyCode ?? ''}`.toLowerCase().includes(term)),
+      (!term || searchIncludes(`${t.firstName} ${t.lastName} ${t.email ?? ''} ${t.phone ?? ''} ${t.specialtyCode ?? ''}`, term)),
     )
   }, [data?.teachers, search, specialtyCode])
 

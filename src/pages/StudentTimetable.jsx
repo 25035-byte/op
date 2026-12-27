@@ -7,11 +7,13 @@ import { useLookup } from '../hooks/useLookup'
 import { usePeriods } from '../hooks/usePeriods'
 import { canManageAcademicData } from '../services/authService'
 import { exportExcelSchedule, exportGoogleSitesCsv, exportWeeklyGrid } from '../utils/exportUtils'
-import { DAYS, FEATURED_SPECIALTIES, SEMESTERS } from '../constants/academic'
+import { DAYS, FEATURED_SPECIALTIES } from '../constants/academic'
+import { normalizeSearch } from '../utils/searchUtils'
 import PageHeader from '../components/ui/PageHeader'
 import Button from '../components/ui/Button'
 import Badge from '../components/ui/Badge'
 import ConfirmDialog from '../components/ui/ConfirmDialog'
+import ExportMenu from '../components/ui/ExportMenu'
 import WeeklyGrid from '../components/timetable/WeeklyGrid'
 import ScheduleEntryForm from '../components/forms/ScheduleEntryForm'
 
@@ -33,30 +35,34 @@ export default function StudentTimetable() {
   const [initialSlot, setInitialSlot] = useState({})
   const [deleteTarget, setDeleteTarget] = useState(null)
 
-  const groups = (data?.groups ?? []).filter((g) =>
+  const groups = useMemo(() => (data?.groups ?? []).filter((g) =>
     (!levelCode || g.levelCode === levelCode) &&
     (!specialtyCode || g.specialtyCode === specialtyCode) &&
     (!semester || g.semester === semester),
-  )
-  const activeGroupId = groupId || groups[0]?.id || ''
+  ), [data?.groups, levelCode, specialtyCode, semester])
+
+  const semesters = useMemo(() =>
+    [...new Set((data?.groups ?? []).map((g) => g.semester).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr', { numeric: true })),
+  [data?.groups])
+
   const entries = useMemo(() => {
     const base = (data?.scheduleEntries ?? []).filter((e) =>
       (!courseId || e.courseId === courseId) &&
-      (activeGroupId ? e.groupId === activeGroupId : groups.some((g) => g.id === e.groupId)),
+      (groupId ? e.groupId === groupId : groups.some((g) => g.id === e.groupId)),
     )
-    const term = search.trim().toLowerCase()
+    const term = normalizeSearch(search.trim())
     if (!term) return base
     return base.filter((e) =>
-      `${lookup.courseLabel(e.courseId)} ${lookup.teacherName(e.teacherId)} ${lookup.room(e.roomId)?.name ?? ''} ${DAYS[e.day]?.label} ${periods.find((p) => p.id === Number(e.period))?.code ?? ''}`
-        .toLowerCase().includes(term),
+      normalizeSearch(`${lookup.courseLabel(e.courseId)} ${lookup.teacherName(e.teacherId)} ${lookup.room(e.roomId)?.name ?? ''} ${lookup.group(e.groupId)?.name ?? ''} ${DAYS[e.day]?.label} ${periods.find((p) => p.id === Number(e.period))?.code ?? ''}`)
+        .includes(term),
     )
-  }, [data?.scheduleEntries, activeGroupId, groups, courseId, search, lookup, periods])
+  }, [data?.scheduleEntries, groupId, groups, courseId, search, lookup, periods])
 
   const openAdd = (day = 0, period = 0) => {
     const course = (data?.courses ?? []).find((c) => c.id === courseId) ??
       (data?.courses ?? []).find((c) => (!levelCode || c.levelCode === levelCode) && (!specialtyCode || c.specialtyCode === specialtyCode))
     setEditingEntry(null)
-    setInitialSlot({ teacherId: course?.teacherId ?? '', courseId: course?.id ?? '', groupId: activeGroupId, levelCode, specialtyCode, day, period })
+    setInitialSlot({ teacherId: course?.teacherId ?? '', courseId: course?.id ?? '', groupId: groupId || groups[0]?.id || '', levelCode, specialtyCode, day, period })
     setFormOpen(true)
   }
 
@@ -74,9 +80,11 @@ export default function StudentTimetable() {
         search={search}
         onSearch={setSearch}
         actions={[
-          <Button key="pdf" variant="outline" onClick={() => exportWeeklyGrid(entries, data, `Emploi du temps — ${lookup.group(activeGroupId)?.name ?? 'Tous groupes'}`, 'emploi-etudiants.pdf')}><FileText size={13} /> PDF</Button>,
-          <Button key="xls" variant="outline" onClick={() => exportExcelSchedule(entries, data, 'emploi-etudiants.xlsx')}><FileSpreadsheet size={13} /> Excel</Button>,
-          <Button key="csv" variant="export" onClick={() => { exportGoogleSitesCsv(entries, data, 'emploi-etudiants.csv'); toast.success('Export CSV téléchargé.') }}><Download size={13} /> Google Sites</Button>,
+          <ExportMenu key="export" items={[
+            { key: 'pdf', label: 'PDF', icon: FileText, onClick: () => exportWeeklyGrid(entries, data, `Emploi du temps — ${lookup.group(groupId)?.name ?? 'Tous groupes'}`, 'emploi-etudiants.pdf') },
+            { key: 'xls', label: 'Excel', icon: FileSpreadsheet, onClick: () => exportExcelSchedule(entries, data, 'emploi-etudiants.xlsx') },
+            { key: 'csv', label: 'Google Sites', icon: Download, onClick: () => { exportGoogleSitesCsv(entries, data, 'emploi-etudiants.csv'); toast.success('Export CSV téléchargé.') } },
+          ]} />,
           canManage && <Button key="add" onClick={() => openAdd()}><Plus size={14} /> Nouveau cours</Button>,
         ].filter(Boolean)}
       />
@@ -101,7 +109,7 @@ export default function StudentTimetable() {
             <span className="label">Semestre</span>
             <select className="input" value={semester} onChange={(e) => { setSemester(e.target.value); setGroupId('') }}>
               <option value="">Tous</option>
-              {SEMESTERS.map((s) => <option key={s} value={s}>{s}</option>)}
+              {semesters.map((s) => <option key={s} value={s}>{s}</option>)}
             </select>
           </label>
           <label>
@@ -113,7 +121,7 @@ export default function StudentTimetable() {
           </label>
           <label>
             <span className="label">Groupe</span>
-            <select className="input" value={activeGroupId} onChange={(e) => setGroupId(e.target.value)}>
+            <select className="input" value={groupId} onChange={(e) => setGroupId(e.target.value)}>
               <option value="">Tous les groupes</option>
               {groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
             </select>
@@ -157,7 +165,7 @@ export default function StudentTimetable() {
 
         <section className="surface p-4">
           <div className="mb-3 flex items-center justify-between">
-            <h2 className="text-[13px] font-extrabold text-navy">Détail des séances — {lookup.group(activeGroupId)?.name ?? 'Tous groupes'}</h2>
+            <h2 className="text-[13px] font-extrabold text-navy">Détail des séances — {lookup.group(groupId)?.name ?? 'Tous groupes'}</h2>
             <span className="text-[10px] text-muted">Cliquez sur une ligne pour modifier</span>
           </div>
           <div className="table-scroll overflow-x-auto">

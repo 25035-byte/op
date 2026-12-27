@@ -6,6 +6,7 @@ import { useAuth } from '../context/AuthContext'
 import { canManageAcademicData } from '../services/authService'
 import { exportToExcel, exportToPDF } from '../utils/exportUtils'
 import { ROOM_KINDS } from '../constants/academic'
+import { searchIncludes } from '../utils/searchUtils'
 import PageHeader from '../components/ui/PageHeader'
 import Button from '../components/ui/Button'
 import Badge from '../components/ui/Badge'
@@ -24,10 +25,10 @@ export default function Salles() {
   const [deleteTarget, setDeleteTarget] = useState(null)
 
   const rooms = useMemo(() => {
-    const term = search.trim().toLowerCase()
+    const term = search.trim()
     return (data?.rooms ?? []).filter((r) =>
       (!kind || r.kind === kind) &&
-      (!term || `${r.code ?? ''} ${r.name ?? ''} ${r.building ?? ''} ${r.kind ?? ''} ${(r.equipment ?? []).join(' ')}`.toLowerCase().includes(term)),
+      (!term || searchIncludes(`${r.code ?? ''} ${r.name ?? ''} ${r.building ?? ''} ${r.kind ?? ''} ${(r.equipment ?? []).join(' ')}`, term)),
     )
   }, [data?.rooms, search, kind])
 

@@ -6,6 +6,7 @@ import { useAuth } from '../context/AuthContext'
 import { usePeriods } from '../hooks/usePeriods'
 import { canManageAcademicData } from '../services/authService'
 import { exportToExcel, exportToPDF } from '../utils/exportUtils'
+import { searchIncludes } from '../utils/searchUtils'
 import PageHeader from '../components/ui/PageHeader'
 import Button from '../components/ui/Button'
 import Badge from '../components/ui/Badge'
@@ -24,8 +25,8 @@ export default function Plages() {
   const [deleteTarget, setDeleteTarget] = useState(null)
 
   const filtered = useMemo(() => {
-    const term = search.trim().toLowerCase()
-    return periods.filter((p) => !term || `${p.code} ${p.label} ${p.start} ${p.end}`.toLowerCase().includes(term))
+    const term = search.trim()
+    return periods.filter((p) => !term || searchIncludes(`${p.code} ${p.label} ${p.start} ${p.end}`, term))
   }, [periods, search])
 
   const columns = ['Code', 'Plage horaire', 'Début', 'Fin', 'Séances']

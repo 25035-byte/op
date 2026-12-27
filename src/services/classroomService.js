@@ -1,5 +1,6 @@
 import { insertRecord, updateRecord, deleteRecord } from '../lib/repository'
 import { getEntriesForDayPeriod } from './scheduleService'
+import { searchIncludes } from '../utils/searchUtils'
 
 export const getRoomById = (rooms, id) => rooms.find((r) => r.id === id)
 
@@ -22,11 +23,11 @@ export const getAvailableRooms = (rooms, entries, day, period, kind) =>
   })
 
 export const searchRooms = (rooms, term, kind) => {
-  const q = term.trim().toLowerCase()
+  const q = term.trim()
   return rooms.filter((room) => {
     if (kind && room.kind !== kind) return false
     if (!q) return true
-    return `${room.code} ${room.name} ${room.kind} ${room.building ?? ''}`.toLowerCase().includes(q)
+    return searchIncludes(`${room.code} ${room.name} ${room.kind} ${room.building ?? ''}`, q)
   })
 }
 

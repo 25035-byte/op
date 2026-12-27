@@ -3,6 +3,7 @@ import { BrowserRouter } from 'react-router-dom'
 import { Toaster } from 'sonner'
 import { AuthProvider, useAuth } from './context/AuthContext'
 import { DataProvider } from './context/DataContext'
+import { ThemeProvider } from './context/ThemeContext'
 import AppRoutes from './routes/AppRoutes'
 import Login from './pages/Login'
 
@@ -24,11 +25,13 @@ function Gate() {
 
 export default function App() {
   return (
-    <BrowserRouter>
-      <AuthProvider>
-        <Gate />
-        <Toaster position="bottom-right" richColors closeButton />
-      </AuthProvider>
-    </BrowserRouter>
+    <ThemeProvider>
+      <BrowserRouter>
+        <AuthProvider>
+          <Gate />
+          <Toaster position="bottom-right" richColors closeButton />
+        </AuthProvider>
+      </BrowserRouter>
+    </ThemeProvider>
   )
 }

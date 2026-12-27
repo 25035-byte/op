@@ -7,6 +7,7 @@ import { useLookup } from '../hooks/useLookup'
 import { canManageAcademicData } from '../services/authService'
 import { exportToExcel, exportToPDF } from '../utils/exportUtils'
 import { FEATURED_SPECIALTIES } from '../constants/academic'
+import { searchIncludes } from '../utils/searchUtils'
 import PageHeader from '../components/ui/PageHeader'
 import Button from '../components/ui/Button'
 import Badge from '../components/ui/Badge'
@@ -27,11 +28,11 @@ export default function Courses() {
   const [deleteTarget, setDeleteTarget] = useState(null)
 
   const courses = useMemo(() => {
-    const term = search.trim().toLowerCase()
+    const term = search.trim()
     return (data?.courses ?? []).filter((c) =>
       (!specialtyCode || c.specialtyCode === specialtyCode) &&
       (!levelCode || c.levelCode === levelCode) &&
-      (!term || `${c.code} ${c.name} ${c.specialtyCode ?? ''} ${c.levelCode ?? ''} ${lookup.teacherName(c.teacherId)}`.toLowerCase().includes(term)),
+      (!term || searchIncludes(`${c.code} ${c.name} ${c.specialtyCode ?? ''} ${c.levelCode ?? ''} ${lookup.teacherName(c.teacherId)}`, term)),
     )
   }, [data?.courses, search, specialtyCode, levelCode, lookup])
 
